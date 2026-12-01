@@ -1,0 +1,39 @@
+import 'package:pgpulse/data/models/enums.dart';
+
+class Complaint {
+  const Complaint({
+    required this.id,
+    required this.pgId,
+    required this.tenantId,
+    required this.tenantName,
+    required this.roomNumber,
+    required this.title,
+    required this.detail,
+    required this.status,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String pgId;
+  final String tenantId;
+  final String tenantName;
+  final String roomNumber;
+  final String title;
+  final String detail;
+  final ComplaintStatus status;
+  final DateTime createdAt;
+
+  Complaint copyWith({ComplaintStatus? status}) {
+    return Complaint(
+      id: id,
+      pgId: pgId,
+      tenantId: tenantId,
+      tenantName: tenantName,
+      roomNumber: roomNumber,
+      title: title,
+      detail: detail,
+      status: status ?? this.status,
+      createdAt: createdAt,
+    );
+  }
+}
