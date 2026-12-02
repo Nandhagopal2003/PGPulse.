@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/widgets/status_chip.dart';
+import 'package:pgpulse/core/widgets/demo_only_notice.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/auth/confirm_logout.dart';
 
@@ -15,6 +16,11 @@ class AdminProfilePage extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
+        const DemoOnlyNotice(
+          message:
+              'Admin access is a local demo role only. It is not protected by secure backend authorization.',
+        ),
+        const SizedBox(height: 12),
         Text('Profile', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 16),
         Card(
@@ -47,10 +53,7 @@ class AdminProfilePage extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const StatusChip(
-                  label: 'Admin',
-                  color: AppColors.primary,
-                ),
+                const StatusChip(label: 'Admin', color: AppColors.primary),
               ],
             ),
           ),

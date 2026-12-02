@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pgpulse/core/constants/app_constants.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/utils/formatters.dart';
 import 'package:pgpulse/core/widgets/primary_button.dart';
 import 'package:pgpulse/data/models/bed.dart';
 import 'package:pgpulse/data/models/room.dart';
 import 'package:pgpulse/data/providers.dart';
-import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/warden/warden_models.dart';
 import 'package:pgpulse/features/warden/warden_store.dart';
 import 'package:pgpulse/features/warden/warden_style.dart';
@@ -18,13 +16,13 @@ class WardenHomePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(authProvider);
-    final staff = ref.watch(staffProvider).where((member) {
-      return member.phone == user?.phone;
-    }).firstOrNull;
-    final pgName = staff?.building ?? "Sri Balaji Men's PG";
+    final staff = currentWardenAssignment(ref);
+    final pgName = staff?.building ?? 'No assigned PG';
     final today = DateTime.now();
-    final log = ref.watch(gateLogProvider);
+    final log = ref
+        .watch(gateLogProvider)
+        .where((event) => event.pgId == staff?.pgId)
+        .toList();
     final checkIns = gateEventsOn(log, today, arriving: true);
     final checkOuts = gateEventsOn(log, today, arriving: false);
 
@@ -207,7 +205,7 @@ class _CheckInPageState extends ConsumerState<CheckInPage> {
 
   @override
   Widget build(BuildContext context) {
-    final rooms = _ownerRooms(ref);
+    final rooms = _assignedRooms(ref);
     return Scaffold(
       appBar: AppBar(title: const Text('Check-in tenant')),
       body: ListView(
@@ -245,12 +243,23 @@ class _CheckInPageState extends ConsumerState<CheckInPage> {
   void _save() {
     final name = _name.text.trim();
     final room = _room;
-    if (name.isEmpty || room == null) {
+    final assignment = currentWardenAssignment(ref);
+    if (name.isEmpty || room == null || assignment == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter a name and select an assigned room.'),
+        ),
+      );
       return;
     }
     ref
         .read(gateLogProvider.notifier)
-        .add(personName: name, roomNumber: room, arriving: true);
+        .add(
+          personName: name,
+          roomNumber: room,
+          arriving: true,
+          pgId: assignment.pgId,
+        );
     Navigator.of(context).pop();
   }
 }
@@ -262,9 +271,10 @@ class CheckOutPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final rooms = {for (final room in ref.watch(roomsProvider)) room.id: room};
     final beds = ref.watch(ownerBedsProvider);
+    final pgId = currentWardenAssignment(ref)?.pgId;
     final people = [
       for (final tenant in ref.watch(tenantsProvider))
-        if (!tenant.left && tenant.pgId == AppConstants.ownerPgId) tenant,
+        if (!tenant.left && tenant.pgId == pgId) tenant,
     ]..sort((a, b) => a.name.compareTo(b.name));
 
     return Scaffold(
@@ -321,9 +331,18 @@ class CheckOutPage extends ConsumerWidget {
     if (ok != true || !context.mounted) {
       return;
     }
+    final assignment = currentWardenAssignment(ref);
+    if (assignment == null) {
+      return;
+    }
     ref
         .read(gateLogProvider.notifier)
-        .add(personName: name, roomNumber: room, arriving: false);
+        .add(
+          personName: name,
+          roomNumber: room,
+          arriving: false,
+          pgId: assignment.pgId,
+        );
     Navigator.of(context).pop();
   }
 }
@@ -382,8 +401,12 @@ class _VisitorLogPageState extends ConsumerState<VisitorLogPage> {
 
   @override
   Widget build(BuildContext context) {
-    final visits = ref.watch(visitorLogProvider);
-    final rooms = _ownerRooms(ref);
+    final pgId = currentWardenAssignment(ref)?.pgId;
+    final visits = ref
+        .watch(visitorLogProvider)
+        .where((visit) => visit.pgId == pgId)
+        .toList();
+    final rooms = _assignedRooms(ref);
     return Scaffold(
       appBar: AppBar(title: const Text('Visitor log')),
       body: ListView(
@@ -417,12 +440,17 @@ class _VisitorLogPageState extends ConsumerState<VisitorLogPage> {
             onPressed: () {
               final name = _name.text.trim();
               final room = _room;
-              if (name.isEmpty || room == null) {
+              if (name.isEmpty || room == null || pgId == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Enter a name and select an assigned room.'),
+                  ),
+                );
                 return;
               }
               ref
                   .read(visitorLogProvider.notifier)
-                  .add(name: name, roomNumber: room);
+                  .add(name: name, roomNumber: room, pgId: pgId);
               _name.clear();
               setState(() => _room = null);
             },
@@ -510,7 +538,11 @@ class _EbReadingPageState extends ConsumerState<EbReadingPage> {
 
   @override
   Widget build(BuildContext context) {
-    final readings = ref.watch(ebReadingsProvider);
+    final pgId = currentWardenAssignment(ref)?.pgId;
+    final readings = ref
+        .watch(ebReadingsProvider)
+        .where((reading) => reading.pgId == pgId)
+        .toList();
     return Scaffold(
       appBar: AppBar(title: const Text('EB reading')),
       body: ListView(
@@ -527,7 +559,7 @@ class _EbReadingPageState extends ConsumerState<EbReadingPage> {
           ),
           const SizedBox(height: 8),
           RoomChoices(
-            rooms: _ownerRooms(ref),
+            rooms: _assignedRooms(ref),
             selected: _room,
             onSelected: (room) => setState(() => _room = room),
           ),
@@ -551,6 +583,7 @@ class _EbReadingPageState extends ConsumerState<EbReadingPage> {
               formatTime(reading.savedAt),
               style: const TextStyle(fontSize: 16, color: AppColors.text),
             ),
+            Text('Status: ${reading.status.name}'),
             const SizedBox(height: 12),
           ],
         ],
@@ -561,10 +594,23 @@ class _EbReadingPageState extends ConsumerState<EbReadingPage> {
   void _save() {
     final room = _room;
     final units = int.tryParse(_units.text.trim());
-    if (room == null || units == null || units <= 0) {
+    final assignment = currentWardenAssignment(ref);
+    if (room == null || units == null || units <= 0 || assignment == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Select an assigned room and enter valid units.'),
+        ),
+      );
       return;
     }
-    ref.read(ebReadingsProvider.notifier).save(roomNumber: room, units: units);
+    ref
+        .read(ebReadingsProvider.notifier)
+        .save(
+          roomNumber: room,
+          units: units,
+          pgId: assignment.pgId,
+          submittedBy: assignment.phone,
+        );
     _units.clear();
     setState(() => _room = null);
   }
@@ -606,10 +652,11 @@ class RoomChoices extends StatelessWidget {
   }
 }
 
-List<Room> _ownerRooms(WidgetRef ref) {
+List<Room> _assignedRooms(WidgetRef ref) {
+  final pgId = currentWardenAssignment(ref)?.pgId;
   final rooms = [
     for (final room in ref.watch(roomsProvider))
-      if (room.pgId == AppConstants.ownerPgId) room,
+      if (room.pgId == pgId) room,
   ]..sort((a, b) => a.number.compareTo(b.number));
   return rooms;
 }

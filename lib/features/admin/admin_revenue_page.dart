@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
+import 'package:pgpulse/core/widgets/demo_only_notice.dart';
 import 'package:pgpulse/data/providers.dart';
 
 class AdminRevenuePage extends ConsumerWidget {
@@ -12,6 +13,8 @@ class AdminRevenuePage extends ConsumerWidget {
     final listings = ref.watch(pgListingsProvider);
     final owner = ref.watch(ownerPgProvider);
     final bookings = ref.watch(bookingsProvider);
+    final tenants = ref.watch(tenantsProvider);
+    final plan = ref.watch(planProvider);
     final now = DateTime.now();
     final bookingsThisMonth = bookings
         .where(
@@ -26,10 +29,19 @@ class AdminRevenuePage extends ConsumerWidget {
           total +
           (listing.pg.id == owner.id ? owner.totalBeds : listing.pg.totalBeds),
     );
+    final totalOwners = listings
+        .map((listing) => listing.pg.ownerName)
+        .toSet()
+        .length;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
+        const DemoOnlyNotice(
+          message:
+              'Simulated demo statistics only. Revenue figures are sample data, not verified platform income.',
+        ),
+        const SizedBox(height: 12),
         Text('Revenue', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 4),
         Text(
@@ -41,9 +53,13 @@ class AdminRevenuePage extends ConsumerWidget {
         const SizedBox(height: 14),
         Row(
           children: [
-            Expanded(child: _MetricCard(label: 'PGs', value: '${listings.length}')),
+            Expanded(
+              child: _MetricCard(label: 'PGs', value: '${listings.length}'),
+            ),
             const SizedBox(width: 8),
-            Expanded(child: _MetricCard(label: 'Beds', value: '$totalBeds')),
+            Expanded(
+              child: _MetricCard(label: 'Beds', value: '$totalBeds'),
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: _MetricCard(
@@ -53,6 +69,39 @@ class AdminRevenuePage extends ConsumerWidget {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: _MetricCard(label: 'Owners', value: '$totalOwners'),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _MetricCard(label: 'Tenants', value: '${tenants.length}'),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _MetricCard(
+                label: 'Plan',
+                value: plan == PgPlan.pro ? 'Pro' : 'Free',
+                caption: 'demo',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: ListTile(
+            title: const Text('Owner subscription'),
+            subtitle: Text(
+              '${plan == PgPlan.pro ? 'Pro' : 'Free'} · local simulated plan',
+            ),
+            trailing: TextButton(
+              onPressed: () => _changePlan(context, ref, plan),
+              child: Text(plan == PgPlan.pro ? 'Set Free' : 'Set Pro'),
+            ),
+          ),
         ),
         const SizedBox(height: 14),
         Card(
@@ -103,8 +152,9 @@ class AdminRevenuePage extends ConsumerWidget {
                               meta: meta,
                               child: Text(
                                 '₹${value.toInt()}k',
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(fontSize: 9),
+                                style: Theme.of(
+                                  context,
+                                ).textTheme.bodySmall?.copyWith(fontSize: 9),
                               ),
                             ),
                           ),
@@ -122,8 +172,9 @@ class AdminRevenuePage extends ConsumerWidget {
                                 meta: meta,
                                 child: Text(
                                   _revenue[index].month,
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(fontSize: 10),
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.bodySmall?.copyWith(fontSize: 10),
                                 ),
                               );
                             },
@@ -167,14 +218,40 @@ class AdminRevenuePage extends ConsumerWidget {
       ],
     );
   }
+
+  Future<void> _changePlan(
+    BuildContext context,
+    WidgetRef ref,
+    PgPlan current,
+  ) async {
+    final next = current == PgPlan.pro ? PgPlan.free : PgPlan.pro;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Set the local plan to ${next.name.toUpperCase()}?'),
+        content: const Text(
+          'This changes only the simulated subscription on this phone. No payment is processed.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      ref.read(planProvider.notifier).setPlan(next);
+    }
+  }
 }
 
 class _MetricCard extends StatelessWidget {
-  const _MetricCard({
-    required this.label,
-    required this.value,
-    this.caption,
-  });
+  const _MetricCard({required this.label, required this.value, this.caption});
 
   final String label;
   final String value;
@@ -200,9 +277,9 @@ class _MetricCard extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Text(
                 value,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: AppColors.primary,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(color: AppColors.primary),
               ),
             ),
             if (caption != null)

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:pgpulse/core/theme/app_colors.dart';
 
 class AuthScaffold extends StatelessWidget {
   const AuthScaffold({
@@ -16,20 +15,46 @@ class AuthScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(leading: const BackButton()),
+      backgroundColor: const Color(0xFFFDFDFD),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFFDFDFD),
+        leading: const BackButton(),
+        leadingWidth: 56,
+      ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+          padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
           children: [
-            Text(title, style: Theme.of(context).textTheme.headlineMedium),
-            const SizedBox(height: 8),
-            Text(
-              subtitle,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyLarge?.copyWith(color: AppColors.textMuted),
+            Center(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: Image.asset(
+                  'assets/brand/pgpulse_mark.png',
+                  width: 42,
+                  height: 42,
+                  fit: BoxFit.cover,
+                ),
+              ),
             ),
             const SizedBox(height: 24),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    color: const Color(0xFF111111),
+                    fontSize: 22,
+                  ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: const Color(0xFF9A9A9A),
+                    fontSize: 11,
+                  ),
+            ),
+            const SizedBox(height: 22),
             child,
           ],
         ),

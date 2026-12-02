@@ -15,7 +15,8 @@ class LimitedAccessNote extends StatelessWidget {
         border: Border.all(color: const Color(0xFF92400E), width: 1.4),
       ),
       child: const Text(
-        'Limited access\nவரையறுக்கப்பட்ட அணுகல்',
+        'Demo-only Warden access · local records only. Not secure authorization.\n'
+        'செயல்விளக்க அணுகல் · இந்தச் சாதனத்தில் மட்டும்',
         style: TextStyle(
           color: Color(0xFF1C1403),
           fontSize: 18,

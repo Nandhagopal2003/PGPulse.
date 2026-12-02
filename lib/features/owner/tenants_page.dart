@@ -44,21 +44,35 @@ class _TenantsPageState extends ConsumerState<TenantsPage> {
   @override
   Widget build(BuildContext context) {
     final query = _search.text.trim().toLowerCase();
-    final beds = ref.watch(ownerBedsProvider);
-    final rooms = {for (final room in ref.watch(roomsProvider)) room.id: room};
-    final complaints = ref.watch(complaintsProvider);
-    final tenants = [...ref.watch(tenantsProvider)]
-      ..sort((a, b) => a.name.compareTo(b.name));
+    final pg = ref.watch(ownerPgProvider);
+    final roomsForPg = [
+      for (final room in ref.watch(roomsProvider))
+        if (room.pgId == pg.id) room,
+    ];
+    final roomIds = roomsForPg.map((room) => room.id).toSet();
+    final beds = [
+      for (final bed in ref.watch(ownerBedsProvider))
+        if (roomIds.contains(bed.roomId)) bed,
+    ];
+    final rooms = {for (final room in roomsForPg) room.id: room};
+    final complaints = [
+      for (final complaint in ref.watch(complaintsProvider))
+        if (complaint.pgId == pg.id) complaint,
+    ];
+    final tenants = [
+      for (final tenant in ref.watch(tenantsProvider))
+        if (tenant.pgId == pg.id) tenant,
+    ]..sort((a, b) => a.name.compareTo(b.name));
     final notice = [
       for (final tenant in tenants)
         if (_kind(tenant, beds) == _StayFilter.notice &&
-            _matches(tenant, rooms, query))
+            _matches(tenant, beds, rooms, query))
           tenant,
     ];
     final visible = [
       for (final tenant in tenants)
         if (_kind(tenant, beds) == _filter || _filter == _StayFilter.all)
-          if (_matches(tenant, rooms, query)) tenant,
+          if (_matches(tenant, beds, rooms, query)) tenant,
     ];
 
     return ListView(
@@ -134,7 +148,7 @@ class _TenantsPageState extends ConsumerState<TenantsPage> {
             _TenantCard(
               tenant: tenant,
               bed: _bed(beds, tenant),
-              room: rooms[tenant.bedId.substring(0, 3)],
+              room: rooms[_bed(beds, tenant)?.roomId],
               kind: _kind(tenant, beds),
               onTap: () {
                 Navigator.of(context).push(
@@ -164,11 +178,17 @@ class _TenantsPageState extends ConsumerState<TenantsPage> {
     }
   }
 
-  bool _matches(Tenant tenant, Map<String, Room> rooms, String query) {
+  bool _matches(
+    Tenant tenant,
+    List<Bed> beds,
+    Map<String, Room> rooms,
+    String query,
+  ) {
     if (query.isEmpty) {
       return true;
     }
-    final room = rooms[tenant.bedId.substring(0, 3)];
+    final bed = _bed(beds, tenant);
+    final room = rooms[bed?.roomId];
     final haystack =
         '${tenant.name} ${tenant.phone} ${room?.number ?? ''} ${tenant.bedId}'
             .toLowerCase();
@@ -323,7 +343,7 @@ class _TenantCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Room ${room?.number ?? tenant.bedId.substring(0, 3)} · Bed ${bed?.code ?? tenant.bedId.substring(3)}',
+                        'Room ${room?.number ?? tenant.roomNumber ?? tenant.bedId.substring(0, 3)} · Bed ${bed?.code ?? tenant.bedCode ?? tenant.bedId.substring(3)}',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       const SizedBox(height: 4),

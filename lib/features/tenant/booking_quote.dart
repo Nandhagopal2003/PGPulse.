@@ -111,7 +111,8 @@ List<BedOpening> bedOpenings({
   required int reservedNow,
   DateTime? today,
 }) {
-  if (pg.id == AppConstants.ownerPgId) {
+  if (pg.id == AppConstants.ownerPgId ||
+      rooms.any((room) => room.pgId == pg.id)) {
     return _ownerOpenings(
       pg: pg,
       ownerBeds: ownerBeds,
@@ -132,7 +133,14 @@ List<BedOpening> _ownerOpenings({
 }) {
   final now = <BedOpening>[];
   final later = <BedOpening>[];
+  final roomIds = rooms
+      .where((room) => room.pgId == pg.id)
+      .map((room) => room.id)
+      .toSet();
   for (final bed in ownerBeds) {
+    if (!roomIds.contains(bed.roomId)) {
+      continue;
+    }
     final room = rooms.where((item) => item.id == bed.roomId).firstOrNull;
     final sharing = room?.sharing ?? pg.sharing.first;
     if (bed.status == BedStatus.vacant) {

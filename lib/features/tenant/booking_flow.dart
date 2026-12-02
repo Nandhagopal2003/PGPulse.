@@ -481,6 +481,12 @@ class _SuccessStep extends StatelessWidget {
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.headlineMedium,
         ),
+        const SizedBox(height: 6),
+        Text(
+          'Demo booking confirmed. No payment was processed.',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
         const SizedBox(height: 8),
         Text(
           pgName,

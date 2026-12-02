@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/utils/formatters.dart';
 import 'package:pgpulse/core/widgets/empty_state.dart';
+import 'package:pgpulse/core/widgets/demo_only_notice.dart';
 import 'package:pgpulse/core/widgets/status_chip.dart';
 import 'package:pgpulse/data/models/pg.dart';
 import 'package:pgpulse/data/models/pg_listing.dart';
@@ -19,6 +20,11 @@ class AdminPgsPage extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
+        const DemoOnlyNotice(
+          message:
+              'Demo-only admin view. Listing status is local to this phone and is not secure authorization.',
+        ),
+        const SizedBox(height: 12),
         Text('All PGs', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 4),
         Text(

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pgpulse/core/constants/app_constants.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/theme/app_theme.dart';
+import 'package:pgpulse/core/widgets/empty_state.dart';
 import 'package:pgpulse/core/widgets/stat_card.dart';
-import 'package:pgpulse/data/models/bed.dart';
 import 'package:pgpulse/data/models/enums.dart';
+import 'package:pgpulse/data/models/pg.dart';
+import 'package:pgpulse/data/models/bed.dart';
 import 'package:pgpulse/data/models/room.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
@@ -31,10 +34,17 @@ class _BedsPageState extends ConsumerState<BedsPage> {
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider);
     final pg = ref.watch(ownerPgProvider);
-    final beds = ref.watch(ownerBedsProvider);
-    final rooms = ref
+    final allRooms = ref
         .watch(roomsProvider)
-        .where((room) => room.floor == _floor);
+        .where((room) => room.pgId == pg.id)
+        .toList();
+    final roomIds = allRooms.map((room) => room.id).toSet();
+    final beds = ref
+        .watch(ownerBedsProvider)
+        .where((bed) => roomIds.contains(bed.roomId))
+        .toList();
+    final rooms = allRooms.where((room) => room.floor == _floor).toList()
+      ..sort((a, b) => a.number.compareTo(b.number));
     final total = beds.length;
     final vacant = beds.where((bed) => bed.status == BedStatus.vacant).length;
     final occupied = total - vacant;
@@ -117,27 +127,110 @@ class _BedsPageState extends ConsumerState<BedsPage> {
           const SizedBox(height: 16),
           const _Legend(),
           const SizedBox(height: 16),
-          _FloorTabs(
-            selected: _floor,
-            onChanged: (floor) => setState(() => _floor = floor),
+          Row(
+            children: [
+              Expanded(
+                child: _FloorTabs(
+                  floors: pg.floors,
+                  selected: _floor,
+                  onChanged: (floor) => setState(() => _floor = floor),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filledTonal(
+                tooltip: 'Add room',
+                onPressed: () => _editRoom(context, pg),
+                icon: const Icon(Icons.add),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
-          Column(
-            key: ValueKey('$_floor-$_refreshTick'),
-            children: [
-              for (final room in rooms) ...[
-                _RoomCard(
-                  room: room,
-                  beds: [
-                    for (final bed in beds)
-                      if (bed.roomId == room.id) bed,
-                  ]..sort((a, b) => a.code.compareTo(b.code)),
-                ),
-                const SizedBox(height: 16),
+          if (rooms.isEmpty)
+            const EmptyState(
+              icon: Icons.meeting_room_outlined,
+              title: 'No rooms on this floor',
+              message: 'Add a room to start assigning beds and tenants.',
+            )
+          else
+            Column(
+              key: ValueKey('$_floor-$_refreshTick'),
+              children: [
+                for (final room in rooms) ...[
+                  _RoomCard(
+                    room: room,
+                    beds: [
+                      for (final bed in beds)
+                        if (bed.roomId == room.id) bed,
+                    ]..sort((a, b) => a.code.compareTo(b.code)),
+                    onEdit: () => _editRoom(context, pg, room: room),
+                    onDelete: () => _deleteRoom(context, room),
+                  ),
+                  const SizedBox(height: 16),
+                ],
               ],
-            ],
-          ).animate().fadeIn(duration: 220.ms).slideY(begin: 0.03, end: 0),
+            ).animate().fadeIn(duration: 220.ms).slideY(begin: 0.03, end: 0),
         ],
+      ),
+    );
+  }
+
+  Future<void> _editRoom(BuildContext context, Pg pg, {Room? room}) async {
+    final result = await showDialog<Room>(
+      context: context,
+      builder: (context) =>
+          _RoomEditorDialog(pgId: pg.id, floors: pg.floors, room: room),
+    );
+    if (result == null || !context.mounted) {
+      return;
+    }
+
+    final saved = room == null
+        ? ref.read(roomsProvider.notifier).addRoom(result)
+        : ref.read(roomsProvider.notifier).updateRoom(result);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          saved
+              ? room == null
+                    ? 'Room ${result.number} added.'
+                    : 'Room ${result.number} updated.'
+              : 'Unable to save. Check the room number and occupied beds.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteRoom(BuildContext context, Room room) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Remove room ${room.number}?'),
+        content: const Text(
+          'A room can only be removed when all of its beds are vacant.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) {
+      return;
+    }
+    final removed = ref.read(roomsProvider.notifier).removeRoom(room.id);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          removed
+              ? 'Room ${room.number} removed.'
+              : 'Move out every tenant before removing this room.',
+        ),
       ),
     );
   }
@@ -269,8 +362,13 @@ class _LegendItem extends StatelessWidget {
 }
 
 class _FloorTabs extends StatelessWidget {
-  const _FloorTabs({required this.selected, required this.onChanged});
+  const _FloorTabs({
+    required this.floors,
+    required this.selected,
+    required this.onChanged,
+  });
 
+  final int floors;
   final int selected;
   final ValueChanged<int> onChanged;
 
@@ -278,7 +376,7 @@ class _FloorTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        for (var floor = 1; floor <= 3; floor++) ...[
+        for (var floor = 1; floor <= floors; floor++) ...[
           if (floor > 1) const SizedBox(width: 8),
           Expanded(
             child: Material(
@@ -314,10 +412,17 @@ class _FloorTabs extends StatelessWidget {
 }
 
 class _RoomCard extends StatelessWidget {
-  const _RoomCard({required this.room, required this.beds});
+  const _RoomCard({
+    required this.room,
+    required this.beds,
+    required this.onEdit,
+    required this.onDelete,
+  });
 
   final Room room;
   final List<Bed> beds;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -344,6 +449,20 @@ class _RoomCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               _AcBadge(ac: room.ac),
+              PopupMenuButton<String>(
+                tooltip: 'Room actions',
+                onSelected: (action) {
+                  if (action == 'edit') {
+                    onEdit();
+                  } else {
+                    onDelete();
+                  }
+                },
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: 'edit', child: Text('Edit room')),
+                  PopupMenuItem(value: 'delete', child: Text('Remove room')),
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -357,6 +476,147 @@ class _RoomCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _RoomEditorDialog extends StatefulWidget {
+  const _RoomEditorDialog({
+    required this.pgId,
+    required this.floors,
+    this.room,
+  });
+
+  final String pgId;
+  final int floors;
+  final Room? room;
+
+  @override
+  State<_RoomEditorDialog> createState() => _RoomEditorDialogState();
+}
+
+class _RoomEditorDialogState extends State<_RoomEditorDialog> {
+  late final TextEditingController _number;
+  late int _floor;
+  late SharingType _sharing;
+  late bool _ac;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _number = TextEditingController(text: widget.room?.number);
+    _floor = widget.room?.floor ?? 1;
+    _sharing = widget.room?.sharing ?? SharingType.three;
+    _ac = widget.room?.ac ?? false;
+  }
+
+  @override
+  void dispose() {
+    _number.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final number = _number.text.trim();
+    if (!RegExp(r'^\d{3}$').hasMatch(number) || !number.startsWith('$_floor')) {
+      setState(
+        () => _error = 'Use a 3-digit room number starting with its floor.',
+      );
+      return;
+    }
+    Navigator.of(context).pop(
+      Room(
+        id:
+            widget.room?.id ??
+            (widget.pgId == AppConstants.ownerPgId
+                ? number
+                : '${widget.pgId}_$number'),
+        pgId: widget.room?.pgId ?? widget.pgId,
+        floor: _floor,
+        number: number,
+        sharing: _sharing,
+        ac: _ac,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.room == null ? 'Add room' : 'Edit room'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _number,
+              enabled: widget.room == null,
+              keyboardType: TextInputType.number,
+              maxLength: 3,
+              decoration: const InputDecoration(
+                labelText: 'Room number',
+                counterText: '',
+              ),
+              onChanged: (_) => setState(() => _error = null),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<int>(
+              value: _floor,
+              decoration: const InputDecoration(labelText: 'Floor'),
+              items: [
+                for (var floor = 1; floor <= widget.floors; floor++)
+                  DropdownMenuItem(value: floor, child: Text('Floor $floor')),
+              ],
+              onChanged: widget.room == null
+                  ? (value) {
+                      if (value != null) {
+                        setState(() {
+                          _floor = value;
+                          _error = null;
+                        });
+                      }
+                    }
+                  : null,
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<SharingType>(
+              value: _sharing,
+              decoration: const InputDecoration(labelText: 'Sharing'),
+              items: [
+                for (final sharing in SharingType.values)
+                  DropdownMenuItem(value: sharing, child: Text(sharing.label)),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() => _sharing = value);
+                }
+              },
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Air conditioning'),
+              value: _ac,
+              onChanged: (value) => setState(() => _ac = value),
+            ),
+            if (_error != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('Save')),
+      ],
     );
   }
 }

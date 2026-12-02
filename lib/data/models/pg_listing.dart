@@ -17,6 +17,25 @@ class PgListing {
   final bool ownerIdVerified;
   final String? rejectionReason;
 
+  Map<String, Object?> toJson() => {
+    'pg': pg.toJson(),
+    'status': status.name,
+    'hasTnebBill': hasTnebBill,
+    'ownerIdVerified': ownerIdVerified,
+    'rejectionReason': rejectionReason,
+  };
+
+  factory PgListing.fromJson(Object? value) {
+    final json = Map<String, dynamic>.from(value! as Map);
+    return PgListing(
+      pg: Pg.fromJson(json['pg']),
+      status: PgListingStatus.values.byName(json['status'] as String),
+      hasTnebBill: json['hasTnebBill'] as bool,
+      ownerIdVerified: json['ownerIdVerified'] as bool,
+      rejectionReason: json['rejectionReason'] as String?,
+    );
+  }
+
   PgListing copyWith({
     Pg? pg,
     PgListingStatus? status,

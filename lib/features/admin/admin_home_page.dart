@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/utils/formatters.dart';
 import 'package:pgpulse/core/widgets/empty_state.dart';
+import 'package:pgpulse/core/widgets/demo_only_notice.dart';
 import 'package:pgpulse/core/widgets/status_chip.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/pg_listing.dart';
@@ -21,7 +22,15 @@ class AdminHomePage extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        Text('Verification queue', style: Theme.of(context).textTheme.titleLarge),
+        const DemoOnlyNotice(
+          message:
+              'Demo-only admin controls. Listing decisions are stored on this phone and are not secure authorization.',
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Verification queue',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
         const SizedBox(height: 4),
         Text(
           'Review new PGs before they appear in tenant Explore.',
@@ -81,10 +90,7 @@ class _ReviewCard extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const StatusChip(
-                  label: 'Pending',
-                  color: AppColors.due,
-                ),
+                const StatusChip(label: 'Pending', color: AppColors.due),
               ],
             ),
             const SizedBox(height: 12),

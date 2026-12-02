@@ -76,7 +76,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text("Sri Balaji Men's PG"), findsOneWidget);
-    expect(find.textContaining('Limited access'), findsOneWidget);
+    expect(find.textContaining('Demo-only Warden access'), findsOneWidget);
     expect(find.text('Check-in tenant'), findsOneWidget);
     expect(find.text('குடியிருப்பாளர் நுழைவு'), findsOneWidget);
     expect(find.text('Check-out tenant'), findsOneWidget);

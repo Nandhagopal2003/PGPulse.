@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pgpulse/core/constants/app_constants.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/warden/warden_store.dart';
@@ -16,7 +15,7 @@ class WardenRoomsPage extends ConsumerWidget {
     };
     final rooms = [
       for (final room in ref.watch(roomsProvider))
-        if (room.pgId == AppConstants.ownerPgId) room,
+        if (room.pgId == currentWardenAssignment(ref)?.pgId) room,
     ]..sort((a, b) => a.number.compareTo(b.number));
 
     return ListView(

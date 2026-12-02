@@ -39,25 +39,88 @@ class Pg {
   final int reviewCount;
   final List<String> amenities;
 
-  Pg copyWith({int? bedsAvailable, int? totalBeds}) {
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'area': area,
+    'address': address,
+    'ownerName': ownerName,
+    'floors': floors,
+    'totalBeds': totalBeds,
+    'bedsAvailable': bedsAvailable,
+    'priceFrom': priceFrom,
+    'sharing': sharing.map((value) => value.name).toList(),
+    'ac': ac,
+    'food': food,
+    'gender': gender.name,
+    'distanceLabel': distanceLabel,
+    'rating': rating,
+    'reviewCount': reviewCount,
+    'amenities': amenities,
+  };
+
+  factory Pg.fromJson(Object? value) {
+    final json = Map<String, dynamic>.from(value! as Map);
     return Pg(
-      id: id,
-      name: name,
-      area: area,
-      address: address,
-      ownerName: ownerName,
-      floors: floors,
+      id: json['id'] as String,
+      name: json['name'] as String,
+      area: json['area'] as String,
+      address: json['address'] as String,
+      ownerName: json['ownerName'] as String,
+      floors: json['floors'] as int,
+      totalBeds: json['totalBeds'] as int,
+      bedsAvailable: json['bedsAvailable'] as int,
+      priceFrom: json['priceFrom'] as int,
+      sharing: (json['sharing'] as List)
+          .map((value) => SharingType.values.byName(value as String))
+          .toList(),
+      ac: json['ac'] as bool,
+      food: json['food'] as bool,
+      gender: PgGender.values.byName(json['gender'] as String),
+      distanceLabel: json['distanceLabel'] as String,
+      rating: (json['rating'] as num).toDouble(),
+      reviewCount: json['reviewCount'] as int,
+      amenities: (json['amenities'] as List).cast<String>(),
+    );
+  }
+
+  Pg copyWith({
+    String? id,
+    String? name,
+    String? area,
+    String? address,
+    String? ownerName,
+    int? floors,
+    int? bedsAvailable,
+    int? totalBeds,
+    int? priceFrom,
+    List<SharingType>? sharing,
+    bool? ac,
+    bool? food,
+    PgGender? gender,
+    String? distanceLabel,
+    double? rating,
+    int? reviewCount,
+    List<String>? amenities,
+  }) {
+    return Pg(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      area: area ?? this.area,
+      address: address ?? this.address,
+      ownerName: ownerName ?? this.ownerName,
+      floors: floors ?? this.floors,
       totalBeds: totalBeds ?? this.totalBeds,
       bedsAvailable: bedsAvailable ?? this.bedsAvailable,
-      priceFrom: priceFrom,
-      sharing: sharing,
-      ac: ac,
-      food: food,
-      gender: gender,
-      distanceLabel: distanceLabel,
-      rating: rating,
-      reviewCount: reviewCount,
-      amenities: amenities,
+      priceFrom: priceFrom ?? this.priceFrom,
+      sharing: sharing ?? this.sharing,
+      ac: ac ?? this.ac,
+      food: food ?? this.food,
+      gender: gender ?? this.gender,
+      distanceLabel: distanceLabel ?? this.distanceLabel,
+      rating: rating ?? this.rating,
+      reviewCount: reviewCount ?? this.reviewCount,
+      amenities: amenities ?? this.amenities,
     );
   }
 }

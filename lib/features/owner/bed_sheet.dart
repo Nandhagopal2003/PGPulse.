@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pgpulse/core/constants/app_constants.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/utils/formatters.dart';
 import 'package:pgpulse/core/widgets/primary_button.dart';
 import 'package:pgpulse/core/widgets/status_chip.dart';
 import 'package:pgpulse/data/models/bed.dart';
 import 'package:pgpulse/data/models/enums.dart';
+import 'package:pgpulse/data/models/room.dart';
 import 'package:pgpulse/data/models/tenant.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -109,7 +109,7 @@ class _BedSheetState extends ConsumerState<BedSheet> {
     }
   }
 
-  void _save(Bed bed) {
+  void _save(Bed bed, Room room) {
     final name = _name.text.trim();
     final phone = _phone.text.trim();
     final rent = int.tryParse(_rent.text.trim());
@@ -130,7 +130,7 @@ class _BedSheetState extends ConsumerState<BedSheet> {
       return;
     }
 
-    ref
+    final assigned = ref
         .read(ownerBedsProvider.notifier)
         .assignTenant(
           Tenant(
@@ -142,9 +142,15 @@ class _BedSheetState extends ConsumerState<BedSheet> {
             checkIn: _checkIn,
             checkOut: _checkOut,
             bedId: bed.id,
-            pgId: AppConstants.ownerPgId,
+            pgId: room.pgId,
+            roomNumber: room.number,
+            bedCode: bed.code,
           ),
         );
+    if (!assigned) {
+      setState(() => _error = 'This bed is no longer available.');
+      return;
+    }
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
     messenger.showSnackBar(
@@ -172,7 +178,12 @@ class _BedSheetState extends ConsumerState<BedSheet> {
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _showQr(Bed bed, String roomNumber) {
+  void _showQr(Bed bed, Room room) {
+    final pgName = ref
+        .read(ownerPgsProvider)
+        .where((pg) => pg.id == room.pgId)
+        .firstOrNull
+        ?.name;
     showDialog<void>(
       context: context,
       builder: (context) {
@@ -187,14 +198,14 @@ class _BedSheetState extends ConsumerState<BedSheet> {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: QrImageView(
-                  data: 'PGPULSE|${AppConstants.ownerPgId}|${bed.id}',
+                  data: 'PGPULSE|${room.pgId}|${bed.id}',
                   size: 200,
                   backgroundColor: Colors.white,
                 ),
               ),
               const SizedBox(height: 12),
               Text(
-                "Sri Balaji Men's PG · Room $roomNumber · Bed ${bed.code}",
+                '${pgName ?? 'PG'} · Room ${room.number} · Bed ${bed.code}',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
@@ -358,10 +369,13 @@ class _BedSheetState extends ConsumerState<BedSheet> {
               ),
             ],
             const SizedBox(height: 16),
-            PrimaryButton(label: 'Save tenant', onPressed: () => _save(bed)),
+            PrimaryButton(
+              label: 'Save tenant',
+              onPressed: () => _save(bed, room),
+            ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
-              onPressed: () => _showQr(bed, room.number),
+              onPressed: () => _showQr(bed, room),
               icon: const Icon(Icons.qr_code_2),
               label: const Text('Generate QR'),
             ),

@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:pgpulse/core/theme/app_colors.dart';
-import 'package:pgpulse/core/widgets/primary_button.dart';
 import 'package:pgpulse/features/auth/auth_flow.dart';
 
 class WelcomeScreen extends StatelessWidget {
@@ -11,101 +9,72 @@ class WelcomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFFDFDFD),
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight - 48,
+        child: Column(
+          children: [
+            if (kDebugMode)
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4, right: 12),
+                  child: TextButton(
+                    onPressed: () =>
+                        Navigator.of(context).pushNamed(AuthRoutes.demo),
+                    child: const Text('Try a demo'),
+                  ),
                 ),
-                child: IntrinsicHeight(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+              ),
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => Navigator.of(context).pushNamed(AuthRoutes.phone),
+                child: Center(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      const Spacer(),
-                      const _BrandMark()
+                      Container(
+                            width: 62,
+                            height: 62,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: Image.asset(
+                                'assets/brand/pgpulse_icon.png',
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                          )
                           .animate()
-                          .fadeIn(duration: 400.ms)
-                          .slideY(begin: 0.08, end: 0),
-                      const SizedBox(height: 24),
-                      Text(
-                        'PGPulse',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.headlineLarge,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'PG management and booking for Chennai',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: AppColors.textMuted,
+                          .fadeIn(duration: 500.ms)
+                          .scale(
+                            begin: const Offset(.82, .82),
+                            end: Offset.zero,
+                          ),
+                      const SizedBox(width: 12),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: const Text(
+                            'PG Connect',
+                            style: TextStyle(
+                              color: Color(0xFF111111),
+                              fontSize: 32,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -1.2,
+                            ),
+                          ).animate().fadeIn(delay: 180.ms, duration: 500.ms),
                         ),
-                      ),
-                      const Spacer(),
-                      PrimaryButton(
-                        label: 'Sign in with phone',
-                        onPressed: () {
-                          Navigator.of(context).pushNamed(AuthRoutes.phone);
-                        },
-                      ),
-                      if (kDebugMode) ...[
-                        const SizedBox(height: 12),
-                        OutlinedButton(
-                          onPressed: () {
-                            Navigator.of(context).pushNamed(AuthRoutes.demo);
-                          },
-                          child: const Text('Try a demo'),
-                        ),
-                      ],
-                      const SizedBox(height: 16),
-                      Text(
-                        'Demo preview. Phone verification is not connected yet.',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
                   ),
                 ),
               ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _BrandMark extends StatelessWidget {
-  const _BrandMark();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        width: 88,
-        height: 88,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [AppColors.primary, AppColors.primaryDark],
-          ),
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x330F766E),
-              blurRadius: 24,
-              offset: Offset(0, 10),
             ),
           ],
-        ),
-        child: Image.asset(
-          'assets/brand/pgpulse_mark_white.png',
-          width: 52,
-          height: 52,
         ),
       ),
     );

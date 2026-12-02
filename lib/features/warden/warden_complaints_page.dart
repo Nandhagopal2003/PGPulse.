@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pgpulse/core/constants/app_constants.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/widgets/empty_state.dart';
 import 'package:pgpulse/core/widgets/status_chip.dart';
 import 'package:pgpulse/data/models/complaint.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/providers.dart';
+import 'package:pgpulse/features/warden/warden_store.dart';
 import 'package:pgpulse/features/warden/warden_style.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -15,9 +15,10 @@ class WardenComplaintsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final pgId = currentWardenAssignment(ref)?.pgId;
     final complaints = [
       for (final complaint in ref.watch(complaintsProvider))
-        if (complaint.pgId == AppConstants.ownerPgId) complaint,
+        if (complaint.pgId == pgId) complaint,
     ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     final tenants = ref.watch(tenantsProvider);
 

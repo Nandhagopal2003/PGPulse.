@@ -33,8 +33,17 @@ class TenantDetailPage extends ConsumerWidget {
         ),
       );
     }
-    final roomNumber = tenant.bedId.substring(0, 3);
-    final bedCode = tenant.bedId.substring(3);
+    final bed = ref
+        .watch(ownerBedsProvider)
+        .where((item) => item.id == tenant.bedId)
+        .firstOrNull;
+    final room = ref
+        .watch(roomsProvider)
+        .where((item) => item.id == bed?.roomId)
+        .firstOrNull;
+    final roomNumber =
+        room?.number ?? tenant.roomNumber ?? tenant.bedId.substring(0, 3);
+    final bedCode = bed?.code ?? tenant.bedCode ?? tenant.bedId.substring(3);
     final complaints = [
       for (final complaint in ref.watch(complaintsProvider))
         if (complaint.tenantId == tenant.id) complaint,
@@ -50,7 +59,29 @@ class TenantDetailPage extends ConsumerWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(title: Text(tenant.name)),
+      appBar: AppBar(
+        title: Text(tenant.name),
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: 'Tenant actions',
+            onSelected: (action) {
+              if (action == 'edit') {
+                _editTenant(context, ref, tenant);
+              } else {
+                _markMovedOut(context, ref, tenant);
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(value: 'edit', child: Text('Edit details')),
+              if (!tenant.left)
+                const PopupMenuItem(
+                  value: 'move_out',
+                  child: Text('Mark moved out'),
+                ),
+            ],
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
@@ -189,6 +220,56 @@ class TenantDetailPage extends ConsumerWidget {
     );
   }
 
+  Future<void> _editTenant(
+    BuildContext context,
+    WidgetRef ref,
+    Tenant tenant,
+  ) async {
+    final updated = await showDialog<Tenant>(
+      context: context,
+      builder: (context) => _EditTenantDialog(tenant: tenant),
+    );
+    if (updated == null) {
+      return;
+    }
+    ref.read(tenantsProvider.notifier).upsert(updated);
+    if (context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('${updated.name} updated.')));
+    }
+  }
+
+  Future<void> _markMovedOut(
+    BuildContext context,
+    WidgetRef ref,
+    Tenant tenant,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Mark ${tenant.name} moved out?'),
+        content: const Text(
+          'The bed will become vacant and the tenant record will stay in history.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      return;
+    }
+    ref.read(ownerBedsProvider.notifier).markVacant(tenant.bedId);
+  }
+
   Future<void> _call(BuildContext context, String phone) async {
     final uri = Uri(scheme: 'tel', path: '+91$phone');
     try {
@@ -207,6 +288,110 @@ class TenantDetailPage extends ConsumerWidget {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+class _EditTenantDialog extends StatefulWidget {
+  const _EditTenantDialog({required this.tenant});
+
+  final Tenant tenant;
+
+  @override
+  State<_EditTenantDialog> createState() => _EditTenantDialogState();
+}
+
+class _EditTenantDialogState extends State<_EditTenantDialog> {
+  late final TextEditingController _name;
+  late final TextEditingController _phone;
+  late final TextEditingController _rent;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: widget.tenant.name);
+    _phone = TextEditingController(text: widget.tenant.phone);
+    _rent = TextEditingController(text: widget.tenant.rent.toString());
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    _rent.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final name = _name.text.trim();
+    final phone = _phone.text.trim();
+    final rent = int.tryParse(_rent.text.trim());
+    if (name.length < 2) {
+      setState(() => _error = 'Enter the tenant name.');
+    } else if (!RegExp(r'^[6-9]\d{9}$').hasMatch(phone)) {
+      setState(() => _error = 'Enter a valid 10-digit mobile number.');
+    } else if (rent == null || rent <= 0) {
+      setState(() => _error = 'Enter a valid monthly rent.');
+    } else {
+      Navigator.of(
+        context,
+      ).pop(widget.tenant.copyWith(name: name, phone: phone, rent: rent));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Edit tenant'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _name,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Name'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              maxLength: 10,
+              decoration: const InputDecoration(
+                labelText: 'Phone',
+                counterText: '',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _rent,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Monthly rent',
+                prefixText: '₹ ',
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('Save')),
+      ],
+    );
   }
 }
 

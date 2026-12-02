@@ -1,45 +1,103 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pgpulse/core/theme/app_colors.dart';
-import 'package:pgpulse/core/theme/app_theme.dart';
-import 'package:pgpulse/data/models/app_user.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/auth/auth_scaffold.dart';
+import 'package:pgpulse/features/auth/demo_accounts.dart';
 
-class RoleSelectScreen extends ConsumerWidget {
-  const RoleSelectScreen({super.key, required this.phone});
+class RoleSelectScreen extends ConsumerStatefulWidget {
+  const RoleSelectScreen({super.key, required this.phone, this.signup});
 
   final String phone;
+  final DemoAccountDraft? signup;
 
-  Future<void> _choose(WidgetRef ref, UserRole role) {
-    return ref
-        .read(authProvider.notifier)
-        .login(AppUser(name: role.label, phone: phone, role: role));
+  @override
+  ConsumerState<RoleSelectScreen> createState() => _RoleSelectScreenState();
+}
+
+class _RoleSelectScreenState extends ConsumerState<RoleSelectScreen> {
+  UserRole? _selected;
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _choose() async {
+    final role = _selected;
+    if (role == null || _busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final account =
+        widget.signup?.toAccount(role) ??
+        DemoAccount(phone: widget.phone, name: role.label, role: role);
+    try {
+      await ref.read(demoAccountsProvider.notifier).add(account);
+      await ref.read(authProvider.notifier).login(account.toAppUser());
+    } on StateError catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     return AuthScaffold(
-      title: 'How will you use PGPulse?',
-      subtitle: 'Choose the account type that fits you.',
+      title: 'Select your Role',
+      subtitle: '',
       child: Column(
         children: [
-          for (final role in publicSignupRoles) ...[
-            _RoleCard(
-              icon: role == UserRole.tenant
-                  ? Icons.person_rounded
-                  : Icons.apartment_rounded,
-              title: role == UserRole.tenant
-                  ? 'I am looking for a PG'
-                  : 'I own or manage a PG',
-              subtitle: role == UserRole.tenant
-                  ? 'Explore verified stays and book a bed'
-                  : 'Manage beds, rent and residents',
-              onTap: () => _choose(ref, role),
+          const SizedBox(height: 8),
+          _RoleCard(
+            key: const ValueKey('role-tenant'),
+            title: 'Client',
+            icon: Icons.support_agent_rounded,
+            accent: const Color(0xFFE86A70),
+            selected: _selected == UserRole.tenant,
+            onTap: () => setState(() => _selected = UserRole.tenant),
+          ),
+          const SizedBox(height: 18),
+          _RoleCard(
+            key: const ValueKey('role-owner'),
+            title: 'Freelancer',
+            icon: Icons.badge_rounded,
+            accent: const Color(0xFF2F7D74),
+            selected: _selected == UserRole.owner,
+            onTap: () => setState(() => _selected = UserRole.owner),
+          ),
+          const SizedBox(height: 28),
+          if (_error != null) ...[
+            Text(
+              _error!,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: const Color(0xFFDC2626)),
             ),
-            if (role != publicSignupRoles.last) const SizedBox(height: 12),
+            const SizedBox(height: 12),
           ],
+          SizedBox(
+            height: 52,
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: _selected == null || _busy ? null : _choose,
+              style: FilledButton.styleFrom(
+                backgroundColor: _selected == null
+                    ? const Color(0xFFB7B7B7)
+                    : const Color(0xFF111111),
+                foregroundColor: Colors.white,
+              ),
+              child: _busy
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text('Continue'),
+            ),
+          ),
         ],
       ),
     );
@@ -48,61 +106,87 @@ class RoleSelectScreen extends ConsumerWidget {
 
 class _RoleCard extends StatelessWidget {
   const _RoleCard({
+    super.key,
     required this.icon,
     required this.title,
-    required this.subtitle,
+    required this.accent,
+    required this.selected,
     required this.onTap,
   });
 
   final IconData icon;
   final String title;
-  final String subtitle;
+  final Color accent;
+  final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: AppDecorations.card,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        height: 208,
+        decoration: BoxDecoration(
+          color: const Color(0xFFF7F7F7),
           borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icon, color: AppColors.primary),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            Positioned(
+              left: 18,
+              right: 18,
+              bottom: 52,
+              child: Container(
+                height: 100,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(50),
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right, color: AppColors.textMuted),
-              ],
+              ),
             ),
-          ),
+            Positioned(
+              bottom: 44,
+              left: 0,
+              right: 0,
+              child: Icon(icon, size: 92, color: accent),
+            ),
+            Positioned(
+              left: 20,
+              right: 20,
+              bottom: 12,
+              child: Container(
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF111111),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Icon(
+                      selected
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

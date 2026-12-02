@@ -11,6 +11,8 @@ import 'package:pgpulse/data/models/room.dart';
 import 'package:pgpulse/data/models/tenant.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/owner/eb_split.dart';
+import 'package:pgpulse/features/warden/warden_models.dart';
+import 'package:pgpulse/features/warden/warden_store.dart';
 
 class EbCalculatorPage extends ConsumerStatefulWidget {
   const EbCalculatorPage({super.key});
@@ -176,9 +178,39 @@ class _EbCalculatorPageState extends ConsumerState<EbCalculatorPage> {
               ),
             ],
           ],
+          const SizedBox(height: 28),
+          Text(
+            'Warden meter readings',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 12),
+          ..._wardenReadings(),
         ],
       ),
     );
+  }
+
+  List<Widget> _wardenReadings() {
+    final pgId = ref.watch(ownerPgProvider).id;
+    final readings = ref
+        .watch(ebReadingsProvider)
+        .where((reading) => reading.pgId == pgId)
+        .toList();
+    if (readings.isEmpty) {
+      return const [
+        EmptyState(
+          icon: Icons.bolt_outlined,
+          title: 'No Warden readings',
+          message: 'Submitted meter readings will appear here for review.',
+        ),
+      ];
+    }
+    return [
+      for (final reading in readings) ...[
+        _WardenReadingCard(reading: reading),
+        const SizedBox(height: 10),
+      ],
+    ];
   }
 
   void _addToRent(List<_Mate> mates, EbSplit split) {
@@ -209,11 +241,13 @@ class _EbCalculatorPageState extends ConsumerState<EbCalculatorPage> {
 
   List<Room> _occupiedRooms() {
     final beds = ref.watch(ownerBedsProvider);
+    final pgId = ref.watch(ownerPgProvider).id;
     return [
       for (final room in ref.watch(roomsProvider))
-        if (beds.any(
-          (bed) => bed.roomId == room.id && bed.status != BedStatus.vacant,
-        ))
+        if (room.pgId == pgId &&
+            beds.any(
+              (bed) => bed.roomId == room.id && bed.status != BedStatus.vacant,
+            ))
           room,
     ];
   }
@@ -242,6 +276,74 @@ class _EbCalculatorPageState extends ConsumerState<EbCalculatorPage> {
             roomNumber: bed.roomId,
           ),
     ];
+  }
+}
+
+class _WardenReadingCard extends ConsumerWidget {
+  const _WardenReadingCard({required this.reading});
+
+  final EbReading reading;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = switch (reading.status) {
+      EbReadingStatus.pending => 'Pending review',
+      EbReadingStatus.approved => 'Approved',
+      EbReadingStatus.rejected => 'Rejected',
+    };
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: AppDecorations.card,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Room ${reading.roomNumber} · ${reading.units} units',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Submitted by ${reading.submittedBy ?? 'Warden'} · ${formatDate(reading.savedAt)} ${formatTime(reading.savedAt)}',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          Text(status, style: Theme.of(context).textTheme.labelLarge),
+          if (reading.status == EbReadingStatus.pending) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                FilledButton(
+                  onPressed: () =>
+                      _review(context, ref, EbReadingStatus.approved),
+                  child: const Text('Approve'),
+                ),
+                OutlinedButton(
+                  onPressed: () =>
+                      _review(context, ref, EbReadingStatus.rejected),
+                  child: const Text('Reject'),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _review(BuildContext context, WidgetRef ref, EbReadingStatus status) {
+    final saved = ref
+        .read(ebReadingsProvider.notifier)
+        .review(reading.id, status);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          saved
+              ? 'Reading ${status.name}.'
+              : 'This reading has already been reviewed.',
+        ),
+      ),
+    );
   }
 }
 

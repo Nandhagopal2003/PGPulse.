@@ -27,12 +27,55 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('PGPulse'), findsWidgets);
-    expect(find.text('Sign in with phone'), findsOneWidget);
+    expect(find.text('PG Connect'), findsOneWidget);
     expect(find.text('Try a demo'), findsOneWidget);
   });
 
+  test('local account credentials and active session persist', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    const password = 'local-demo-pass-123';
+    final draft = await DemoAccountDraft.create(
+      name: 'Local Owner',
+      email: 'owner@example.com',
+      phone: '9876543210',
+      password: password,
+    );
+    final account = draft.toAccount(UserRole.owner);
+
+    final firstContainer = ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    );
+    await firstContainer.read(demoAccountsProvider.notifier).add(account);
+    await firstContainer.read(authProvider.notifier).login(account.toAppUser());
+    firstContainer.dispose();
+
+    expect(prefs.getString(demoAccountsStorageKey), isNot(contains(password)));
+    final restored = ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    );
+    addTearDown(restored.dispose);
+
+    expect(restored.read(authProvider)?.phone, '9876543210');
+    final restoredAccount = restored
+        .read(demoAccountsProvider)
+        .singleWhere((item) => item.email == 'owner@example.com');
+    expect(restoredAccount.role, UserRole.owner);
+    await restored.read(authProvider.notifier).logout();
+    expect(
+      await restored
+          .read(authProvider.notifier)
+          .loginWithCredentials(email: 'OWNER@example.com', password: password),
+      isTrue,
+    );
+    expect(restored.read(authProvider)?.name, 'Local Owner');
+  });
+
   testWidgets('public sign-up offers tenant and owner only', (tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
 
@@ -43,19 +86,35 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sign in with phone'));
+    await tester.tap(find.text('PG Connect'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '9876543210');
-    await tester.tap(find.text('Send OTP'));
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'New Tenant');
+    await tester.enterText(fields.at(1), 'new.tenant@example.com');
+    await tester.enterText(fields.at(2), '9876543210');
+    await tester.enterText(fields.at(3), 'demo-pass-123');
+    await tester.tap(find.text('Sign up').last);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '123456');
     await tester.tap(find.text('Verify'));
     await tester.pumpAndSettle();
 
-    expect(find.text('I am looking for a PG'), findsOneWidget);
-    expect(find.text('I own or manage a PG'), findsOneWidget);
+    expect(find.text('Client'), findsOneWidget);
+    expect(find.text('Freelancer'), findsOneWidget);
     expect(find.text('Warden'), findsNothing);
     expect(find.text('Admin'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('role-tenant')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Continue'));
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hello, New Tenant'), findsOneWidget);
+    expect(prefs.getString(SessionKeys.phone), '9876543210');
+    expect(
+      prefs.getString(demoAccountsStorageKey),
+      contains('new.tenant@example.com'),
+    );
   });
 
   test('public demo lookup excludes internal roles', () {
@@ -113,11 +172,11 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Log out'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sign in with phone'), findsOneWidget);
+    expect(find.text('PG Connect'), findsOneWidget);
     expect(prefs.getString(SessionKeys.phone), isNull);
   });
 
-  testWidgets('legacy demo session is cleared and welcome is shown', (
+  testWidgets('existing demo session is restored on app startup', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
@@ -126,7 +185,6 @@ void main() {
       SessionKeys.role: 'tenant',
     });
     final prefs = await SharedPreferences.getInstance();
-    await clearPersistedDemoSession(prefs);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -136,10 +194,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Sign in with phone'), findsOneWidget);
-    expect(find.text('Hello, Arun'), findsNothing);
-    expect(prefs.getString(SessionKeys.phone), isNull);
-    expect(prefs.getString(SessionKeys.name), isNull);
-    expect(prefs.getString(SessionKeys.role), isNull);
+    expect(find.text('Hello, Arun'), findsOneWidget);
+    expect(prefs.getString(SessionKeys.phone), '9000000002');
+    expect(prefs.getString(SessionKeys.name), 'Arun');
+    expect(prefs.getString(SessionKeys.role), 'tenant');
   });
 }

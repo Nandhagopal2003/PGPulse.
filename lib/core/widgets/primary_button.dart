@@ -7,12 +7,14 @@ class PrimaryButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.busy = false,
+    this.backgroundColor,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
   final bool busy;
+  final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
@@ -21,6 +23,12 @@ class PrimaryButton extends StatelessWidget {
       height: 52,
       child: FilledButton(
         onPressed: busy ? null : onPressed,
+        style: backgroundColor == null
+            ? null
+            : FilledButton.styleFrom(
+                backgroundColor: backgroundColor,
+                foregroundColor: Colors.white,
+              ),
         child: busy
             ? const SizedBox(
                 width: 22,

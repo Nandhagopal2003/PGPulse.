@@ -5,7 +5,6 @@ import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/theme/app_theme.dart';
 import 'package:pgpulse/core/utils/formatters.dart';
 import 'package:pgpulse/core/widgets/status_chip.dart';
-import 'package:pgpulse/data/models/app_user.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/auth/auth_scaffold.dart';
@@ -16,7 +15,10 @@ class DemoScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final accounts = demoAccountsFor(includeInternal: kDebugMode);
+    final accounts = demoAccountsFor(
+      includeInternal: kDebugMode,
+      accounts: ref.watch(demoAccountsProvider),
+    );
     return AuthScaffold(
       title: 'Try a demo',
       subtitle: 'Pick an account. No password, and nothing leaves this phone.',
@@ -28,15 +30,7 @@ class DemoScreen extends ConsumerWidget {
               phone: account.phone,
               role: account.role.label,
               onTap: () {
-                ref
-                    .read(authProvider.notifier)
-                    .login(
-                      AppUser(
-                        name: account.name,
-                        phone: account.phone,
-                        role: account.role,
-                      ),
-                    );
+                ref.read(authProvider.notifier).login(account.toAppUser());
               },
             ),
             const SizedBox(height: 12),

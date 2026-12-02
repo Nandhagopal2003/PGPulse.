@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pgpulse/features/auth/demo_accounts.dart';
 import 'package:pgpulse/features/auth/demo_screen.dart';
 import 'package:pgpulse/features/auth/otp_screen.dart';
 import 'package:pgpulse/features/auth/phone_screen.dart';
@@ -15,8 +16,19 @@ abstract final class AuthRoutes {
   static Route<void> onGenerate(RouteSettings settings) {
     final page = switch (settings.name) {
       phone => const PhoneScreen(),
-      otp => OtpScreen(phone: settings.arguments! as String),
-      role => RoleSelectScreen(phone: settings.arguments! as String),
+      otp => switch (settings.arguments) {
+        DemoAccountDraft draft => OtpScreen(phone: draft.phone, signup: draft),
+        String phone => OtpScreen(phone: phone),
+        _ => const WelcomeScreen(),
+      },
+      role => switch (settings.arguments) {
+        DemoAccountDraft draft => RoleSelectScreen(
+          phone: draft.phone,
+          signup: draft,
+        ),
+        String phone => RoleSelectScreen(phone: phone),
+        _ => const WelcomeScreen(),
+      },
       demo => const DemoScreen(),
       _ => const WelcomeScreen(),
     };

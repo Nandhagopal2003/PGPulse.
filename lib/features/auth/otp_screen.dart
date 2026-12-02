@@ -4,18 +4,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/constants/app_constants.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
-import 'package:pgpulse/core/utils/formatters.dart';
 import 'package:pgpulse/core/widgets/primary_button.dart';
-import 'package:pgpulse/data/models/app_user.dart';
 import 'package:pgpulse/features/auth/auth_flow.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/auth/auth_scaffold.dart';
 import 'package:pgpulse/features/auth/demo_accounts.dart';
 
 class OtpScreen extends ConsumerStatefulWidget {
-  const OtpScreen({super.key, required this.phone});
+  const OtpScreen({super.key, required this.phone, this.signup});
 
   final String phone;
+  final DemoAccountDraft? signup;
 
   @override
   ConsumerState<OtpScreen> createState() => _OtpScreenState();
@@ -44,29 +43,39 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       return;
     }
 
-    final demo = demoAccountFor(widget.phone, includeInternal: kDebugMode);
-    if (demo != null) {
-      setState(() => _busy = true);
-      await ref
-          .read(authProvider.notifier)
-          .login(AppUser(name: demo.name, phone: demo.phone, role: demo.role));
+    if (widget.signup != null) {
+      await Navigator.of(
+        context,
+      ).pushNamed(AuthRoutes.role, arguments: widget.signup);
       return;
     }
 
-    if (!mounted) {
+    final demo = demoAccountFor(
+      widget.phone,
+      includeInternal: kDebugMode,
+      accounts: ref.read(demoAccountsProvider),
+    );
+    if (demo != null) {
+      setState(() => _busy = true);
+      try {
+        await ref.read(authProvider.notifier).login(demo.toAppUser());
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
       return;
     }
-    await Navigator.of(
-      context,
-    ).pushNamed(AuthRoutes.role, arguments: widget.phone);
+
+    setState(
+      () => _error = 'No local account uses this phone. Choose Sign up first.',
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final code = _controller.text;
     return AuthScaffold(
-      title: 'Enter OTP',
-      subtitle: 'Sent to +91 ${formatPhone(widget.phone)}',
+      title: 'Verification Code',
+      subtitle: 'Demo code ${AppConstants.demoOtp}. No SMS is sent.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -121,27 +130,20 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
             ),
           ],
           const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.accent.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Text(
-              'Demo code ${AppConstants.demoOtp}. No SMS is sent.',
-              style: Theme.of(context).textTheme.bodyMedium,
+          Text(
+            'Code resend in :  00 : 12',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: const Color(0xFF777777),
+              fontSize: 11,
             ),
           ),
           const SizedBox(height: 24),
-          PrimaryButton(label: 'Verify', busy: _busy, onPressed: _verify),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Code sent again. Use 123456.')),
-              );
-            },
-            child: const Text('Resend code'),
+          PrimaryButton(
+            label: 'Verify',
+            busy: _busy,
+            onPressed: _verify,
+            backgroundColor: const Color(0xFF111111),
           ),
         ],
       ),

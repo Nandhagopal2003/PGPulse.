@@ -23,6 +23,33 @@ class Complaint {
   final ComplaintStatus status;
   final DateTime createdAt;
 
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'pgId': pgId,
+    'tenantId': tenantId,
+    'tenantName': tenantName,
+    'roomNumber': roomNumber,
+    'title': title,
+    'detail': detail,
+    'status': status.name,
+    'createdAt': createdAt.toIso8601String(),
+  };
+
+  factory Complaint.fromJson(Object? value) {
+    final json = Map<String, dynamic>.from(value! as Map);
+    return Complaint(
+      id: json['id'] as String,
+      pgId: json['pgId'] as String,
+      tenantId: json['tenantId'] as String,
+      tenantName: json['tenantName'] as String,
+      roomNumber: json['roomNumber'] as String,
+      title: json['title'] as String,
+      detail: json['detail'] as String,
+      status: ComplaintStatus.values.byName(json['status'] as String),
+      createdAt: DateTime.parse(json['createdAt'] as String),
+    );
+  }
+
   Complaint copyWith({ComplaintStatus? status}) {
     return Complaint(
       id: id,
