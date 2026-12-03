@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/utils/formatters.dart';
+import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/auth/confirm_logout.dart';
 import 'package:pgpulse/features/warden/warden_store.dart';
@@ -13,8 +14,16 @@ class WardenProfilePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider);
+    ref.watch(staffProvider);
     final staff = currentWardenAssignment(ref);
-    final building = staff?.building ?? 'No assigned PG';
+    final building =
+        ref
+            .watch(ownerPgsProvider)
+            .where((pg) => pg.id == staff?.pgId)
+            .firstOrNull
+            ?.name ??
+        staff?.building ??
+        'No assigned PG';
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),

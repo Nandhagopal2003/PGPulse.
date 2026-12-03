@@ -9,6 +9,7 @@ class StaffMember {
     this.email,
     this.pgId = AppConstants.ownerPgId,
     this.active = true,
+    this.registered = true,
   });
 
   final String id;
@@ -18,6 +19,7 @@ class StaffMember {
   final String? email;
   final String pgId;
   final bool active;
+  final bool registered;
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -27,6 +29,7 @@ class StaffMember {
     'email': email,
     'pgId': pgId,
     'active': active,
+    'registered': registered,
   };
 
   factory StaffMember.fromJson(Object? value) {
@@ -39,6 +42,7 @@ class StaffMember {
       email: json['email'] as String?,
       pgId: json['pgId'] as String? ?? AppConstants.ownerPgId,
       active: json['active'] as bool? ?? true,
+      registered: json['registered'] as bool? ?? true,
     );
   }
 
@@ -49,6 +53,7 @@ class StaffMember {
     String? email,
     String? pgId,
     bool? active,
+    bool? registered,
   }) {
     return StaffMember(
       id: id,
@@ -58,6 +63,7 @@ class StaffMember {
       email: email ?? this.email,
       pgId: pgId ?? this.pgId,
       active: active ?? this.active,
+      registered: registered ?? this.registered,
     );
   }
 }

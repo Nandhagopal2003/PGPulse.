@@ -721,6 +721,65 @@ class StaffNotifier extends PersistedListNotifier<StaffMember> {
   @override
   Map<String, Object?> encodeValue(StaffMember value) => value.toJson();
 
+  bool invite({
+    required String name,
+    required String phone,
+    required String email,
+    required String pgId,
+  }) {
+    final normalizedEmail = email.trim().toLowerCase();
+    if (name.trim().length < 2 ||
+        !RegExp(r'^[6-9]\d{9}$').hasMatch(phone) ||
+        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(normalizedEmail) ||
+        !ref.read(ownerPgsProvider).any((pg) => pg.id == pgId) ||
+        state.any(
+          (member) =>
+              member.email?.trim().toLowerCase() == normalizedEmail ||
+              member.phone == phone,
+        )) {
+      return false;
+    }
+
+    final baseId = 'warden_invite_${DateTime.now().microsecondsSinceEpoch}';
+    var id = baseId;
+    for (var suffix = 1; state.any((member) => member.id == id); suffix++) {
+      id = '${baseId}_$suffix';
+    }
+    final pg = ref.read(ownerPgsProvider).firstWhere((item) => item.id == pgId);
+    state = [
+      ...state,
+      StaffMember(
+        id: id,
+        name: name.trim(),
+        phone: phone,
+        email: normalizedEmail,
+        building: pg.name,
+        pgId: pg.id,
+        registered: false,
+      ),
+    ];
+    persist();
+    return true;
+  }
+
+  bool registerInvitation(String id, String name) {
+    final index = state.indexWhere(
+      (member) => member.id == id && member.active && !member.registered,
+    );
+    if (index < 0 || name.trim().length < 2) {
+      return false;
+    }
+    state = [
+      for (final member in state)
+        if (member.id == id)
+          member.copyWith(name: name.trim(), registered: true)
+        else
+          member,
+    ];
+    persist();
+    return true;
+  }
+
   bool add({
     required String name,
     required String phone,

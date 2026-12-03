@@ -117,9 +117,10 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
             message: 'Try another area, budget, or reset the filters.',
           )
         else
-          for (final pg in listings) ...[
+          for (final (index, pg) in listings.indexed) ...[
             _PgCard(
               pg: pg,
+              showPgImage: index == 0,
               saved: saved.contains(pg.id),
               onSave: () => ref.read(savedPgsProvider.notifier).toggle(pg.id),
               onOpen: () {
@@ -370,12 +371,14 @@ class _ChoiceRow<T> extends StatelessWidget {
 class _PgCard extends StatelessWidget {
   const _PgCard({
     required this.pg,
+    required this.showPgImage,
     required this.saved,
     required this.onSave,
     required this.onOpen,
   });
 
   final Pg pg;
+  final bool showPgImage;
   final bool saved;
   final VoidCallback onSave;
   final VoidCallback onOpen;
@@ -408,18 +411,33 @@ class _PgCard extends StatelessWidget {
                       colors: gradient,
                     ),
                   ),
-                  padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Stack(
                     children: [
-                      const _VerifiedBadge(),
-                      const Spacer(),
-                      IconButton(
-                        tooltip: saved ? 'Saved' : 'Save',
-                        onPressed: onSave,
-                        icon: Icon(
-                          saved ? Icons.favorite : Icons.favorite_border,
-                          color: saved ? AppColors.accent : Colors.white,
+                      if (showPgImage)
+                        Center(
+                          child: Image.asset(
+                            'assets/brand/pgpulse_mark_white.png',
+                            width: 72,
+                            height: 72,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const _VerifiedBadge(),
+                            const Spacer(),
+                            IconButton(
+                              tooltip: saved ? 'Saved' : 'Save',
+                              onPressed: onSave,
+                              icon: Icon(
+                                saved ? Icons.favorite : Icons.favorite_border,
+                                color: saved ? AppColors.accent : Colors.white,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],

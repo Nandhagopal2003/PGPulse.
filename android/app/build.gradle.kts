@@ -66,6 +66,8 @@ android {
         release {
             if (releaseSigningConfigured) {
                 signingConfig = signingConfigs.getByName("release")
+            } else {
+                signingConfig = signingConfigs.getByName("debug")
             }
         }
     }
@@ -75,7 +77,7 @@ if (!releaseSigningConfigured) {
     tasks.matching { it.name == "assembleRelease" }.configureEach {
         doFirst {
             logger.warn(
-                "No release keystore configured; the release APK will be unsigned.",
+                "No release keystore configured; signing release APK with the debug key for local installation only.",
             )
         }
     }

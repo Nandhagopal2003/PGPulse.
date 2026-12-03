@@ -21,6 +21,7 @@ class DemoAccount {
     this.email,
     this.passwordSalt,
     this.passwordHash,
+    this.wardenInvitationId,
     this.isSeeded = false,
   });
 
@@ -30,11 +31,17 @@ class DemoAccount {
   final String? email;
   final String? passwordSalt;
   final String? passwordHash;
+  final String? wardenInvitationId;
   final bool isSeeded;
 
   bool get hasPassword => passwordSalt != null && passwordHash != null;
 
-  AppUser toAppUser() => AppUser(name: name, phone: phone, role: role);
+  AppUser toAppUser() => AppUser(
+    name: name,
+    phone: phone,
+    role: role,
+    wardenInvitationId: wardenInvitationId,
+  );
 
   Map<String, Object?> toJson() => {
     'phone': phone,
@@ -43,6 +50,7 @@ class DemoAccount {
     'email': email,
     'passwordSalt': passwordSalt,
     'passwordHash': passwordHash,
+    'wardenInvitationId': wardenInvitationId,
     'isSeeded': isSeeded,
   };
 
@@ -63,10 +71,12 @@ class DemoAccount {
     final email = value['email'];
     final salt = value['passwordSalt'];
     final hash = value['passwordHash'];
+    final invitationId = value['wardenInvitationId'];
     final seeded = value['isSeeded'];
     if ((email != null && email is! String) ||
         (salt != null && salt is! String) ||
         (hash != null && hash is! String) ||
+        (invitationId != null && invitationId is! String) ||
         (salt == null) != (hash == null) ||
         (seeded != null && seeded is! bool)) {
       return null;
@@ -89,6 +99,7 @@ class DemoAccount {
       email: email as String?,
       passwordSalt: salt as String?,
       passwordHash: hash as String?,
+      wardenInvitationId: invitationId as String?,
       isSeeded: seeded == true,
     );
   }
@@ -118,6 +129,7 @@ class DemoAccountDraft {
     required this.phone,
     required this.passwordSalt,
     required this.passwordHash,
+    this.wardenRegistration = false,
   });
 
   final String name;
@@ -125,12 +137,14 @@ class DemoAccountDraft {
   final String phone;
   final String passwordSalt;
   final String passwordHash;
+  final bool wardenRegistration;
 
   static Future<DemoAccountDraft> create({
     required String name,
     required String email,
     required String phone,
     required String password,
+    bool wardenRegistration = false,
   }) async {
     final salt = List<int>.generate(16, (_) => Random.secure().nextInt(256));
     final derived = await _passwordAlgorithm.deriveKey(
@@ -143,16 +157,21 @@ class DemoAccountDraft {
       phone: phone.trim(),
       passwordSalt: base64Encode(salt),
       passwordHash: base64Encode(await derived.extractBytes()),
+      wardenRegistration: wardenRegistration,
     );
   }
 
-  DemoAccount toAccount(UserRole role) => DemoAccount(
+  DemoAccount toAccount(
+    UserRole role, {
+    String? wardenInvitationId,
+  }) => DemoAccount(
     phone: phone,
     name: name,
     role: role,
     email: email,
     passwordSalt: passwordSalt,
     passwordHash: passwordHash,
+    wardenInvitationId: wardenInvitationId,
   );
 }
 
@@ -173,6 +192,7 @@ const demoAccounts = <DemoAccount>[
     phone: '9000000003',
     name: 'Kumar',
     role: UserRole.warden,
+    wardenInvitationId: 'staff_kumar',
     isSeeded: true,
   ),
   DemoAccount(

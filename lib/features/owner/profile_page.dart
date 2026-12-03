@@ -196,7 +196,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             TextButton.icon(
               onPressed: () => _addWarden(context),
               icon: const Icon(Icons.person_add_alt),
-              label: const Text('Add'),
+              label: const Text('Add Warden'),
             ),
           ],
         ),
@@ -204,12 +204,18 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           const EmptyState(
             icon: Icons.badge_outlined,
             title: 'No wardens',
-            message: 'Add a warden with a name, phone and building.',
+            message: 'Invite a Warden to register for an assigned PG.',
           )
         else
           for (final member in staff) ...[
             _StaffTile(
               member: member,
+              building:
+                  pgs
+                      .where((building) => building.id == member.pgId)
+                      .firstOrNull
+                      ?.name ??
+                  member.building,
               onEdit: () => _editStaff(context, member),
               onDeactivate: () => _deactivateStaff(context, member),
               onDelete: () => _removeStaff(context, member),
@@ -446,11 +452,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   }
 
   Future<void> _addWarden(BuildContext context) async {
-    if (ref.read(planProvider) == PgPlan.free) {
-      await _upgrade(context);
-      return;
-    }
-    final credentials = await showModalBottomSheet<_WardenCredentials>(
+    final invited = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -460,23 +462,12 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       ),
       builder: (context) => const _AddWardenSheet(),
     );
-    if (credentials == null || !context.mounted) {
+    if (invited != true || !context.mounted) {
       return;
     }
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Warden login created'),
-        content: SelectableText(
-          'Email: ${credentials.email}\nPassword: ${credentials.password}\n\n'
-          'Login is local to this phone. Share these credentials with the Warden.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Done'),
-          ),
-        ],
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Warden invitation saved as Pending Registration.'),
       ),
     );
   }
@@ -719,12 +710,14 @@ class _Feature extends StatelessWidget {
 class _StaffTile extends StatelessWidget {
   const _StaffTile({
     required this.member,
+    required this.building,
     required this.onEdit,
     required this.onDeactivate,
     required this.onDelete,
   });
 
   final StaffMember member;
+  final String building;
   final VoidCallback onEdit;
   final VoidCallback onDeactivate;
   final VoidCallback onDelete;
@@ -753,10 +746,18 @@ class _StaffTile extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 Text(
-                  '${member.email == null ? '' : '${member.email} · '}${formatPhone(member.phone)} · ${member.building}',
+                  '${member.email == null ? '' : '${member.email} · '}${formatPhone(member.phone)} · $building',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall,
+                ),
+                Text(
+                  member.registered ? 'Registered' : 'Pending Registration',
+                  style: TextStyle(
+                    color: member.registered ? AppColors.paid : AppColors.due,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 if (!member.active)
                   const Text(
@@ -822,7 +823,6 @@ class _AddWardenSheetState extends ConsumerState<_AddWardenSheet> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _email = TextEditingController();
-  final _password = TextEditingController();
   String? _pgId;
   String? _error;
   bool _busy = false;
@@ -838,19 +838,13 @@ class _AddWardenSheetState extends ConsumerState<_AddWardenSheet> {
     _name.dispose();
     _phone.dispose();
     _email.dispose();
-    _password.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
-    if (ref.read(planProvider) == PgPlan.free) {
-      setState(() => _error = 'Warden logins require the Pro demo plan.');
-      return;
-    }
     final name = _name.text.trim();
     final phone = _phone.text.trim();
     final email = _email.text.trim().toLowerCase();
-    final password = _password.text;
     final pg = ref
         .read(ownerPgsProvider)
         .where((item) => item.id == _pgId)
@@ -867,12 +861,18 @@ class _AddWardenSheetState extends ConsumerState<_AddWardenSheet> {
       setState(() => _error = 'Enter a valid warden email address.');
       return;
     }
-    if (password.length < 8) {
-      setState(() => _error = 'Password must be at least 8 characters.');
-      return;
-    }
     if (pg == null) {
       setState(() => _error = 'Select an assigned PG.');
+      return;
+    }
+    if (ref.read(demoAccountsProvider).any(
+      (account) =>
+          account.phone == phone ||
+          account.email?.trim().toLowerCase() == email,
+    )) {
+      setState(
+        () => _error = 'An account already uses that email or mobile number.',
+      );
       return;
     }
 
@@ -881,39 +881,24 @@ class _AddWardenSheetState extends ConsumerState<_AddWardenSheet> {
       _busy = true;
     });
     try {
-      final draft = await DemoAccountDraft.create(
-        name: name,
-        email: email,
-        phone: phone,
-        password: password,
-      );
-      await ref
-          .read(demoAccountsProvider.notifier)
-          .add(draft.toAccount(UserRole.warden));
       final added = ref
           .read(staffProvider.notifier)
-          .add(
-            name: name,
-            phone: phone,
-            building: pg.name,
-            pgId: pg.id,
-            email: email,
-          );
+          .invite(name: name, phone: phone, email: email, pgId: pg.id);
       if (!added) {
-        await ref.read(demoAccountsProvider.notifier).removeWarden(phone);
         if (mounted) {
-          setState(() => _error = 'A Warden already uses that phone or email.');
+          setState(
+            () =>
+                _error = 'An invitation already uses that email or mobile number.',
+          );
         }
         return;
       }
       if (mounted) {
-        Navigator.of(
-          context,
-        ).pop(_WardenCredentials(email: email, password: password));
+        Navigator.of(context).pop(true);
       }
     } on Exception catch (error) {
       if (mounted) {
-        setState(() => _error = 'Could not create the Warden account: $error');
+        setState(() => _error = 'Could not save the invitation: $error');
       }
     } finally {
       if (mounted) {
@@ -936,7 +921,7 @@ class _AddWardenSheetState extends ConsumerState<_AddWardenSheet> {
           TextField(
             controller: _name,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Name'),
+            decoration: const InputDecoration(labelText: 'Warden Full Name'),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -945,7 +930,7 @@ class _AddWardenSheetState extends ConsumerState<_AddWardenSheet> {
             maxLength: 10,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             decoration: const InputDecoration(
-              labelText: 'Phone',
+              labelText: 'Mobile Number',
               prefixText: '+91 ',
               counterText: '',
             ),
@@ -954,16 +939,7 @@ class _AddWardenSheetState extends ConsumerState<_AddWardenSheet> {
           TextField(
             controller: _email,
             keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(labelText: 'Login email'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _password,
-            obscureText: true,
-            decoration: const InputDecoration(
-              labelText: 'Initial password',
-              helperText: 'At least 8 characters',
-            ),
+            decoration: const InputDecoration(labelText: 'Email'),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
@@ -986,7 +962,7 @@ class _AddWardenSheetState extends ConsumerState<_AddWardenSheet> {
           ],
           const SizedBox(height: 16),
           PrimaryButton(
-            label: 'Create Warden login',
+            label: 'Save Invitation',
             busy: _busy,
             onPressed: _save,
           ),
@@ -994,13 +970,6 @@ class _AddWardenSheetState extends ConsumerState<_AddWardenSheet> {
       ),
     );
   }
-}
-
-class _WardenCredentials {
-  const _WardenCredentials({required this.email, required this.password});
-
-  final String email;
-  final String password;
 }
 
 class _EditWardenDialog extends ConsumerStatefulWidget {

@@ -50,7 +50,7 @@ class _RoleSelectScreenState extends ConsumerState<RoleSelectScreen> {
           const SizedBox(height: 8),
           _RoleCard(
             key: const ValueKey('role-tenant'),
-            title: 'Client',
+            title: 'PG User / Tenant',
             icon: Icons.support_agent_rounded,
             accent: const Color(0xFFE86A70),
             selected: _selected == UserRole.tenant,
@@ -59,7 +59,7 @@ class _RoleSelectScreenState extends ConsumerState<RoleSelectScreen> {
           const SizedBox(height: 18),
           _RoleCard(
             key: const ValueKey('role-owner'),
-            title: 'Freelancer',
+            title: 'PG Owner',
             icon: Icons.badge_rounded,
             accent: const Color(0xFF2F7D74),
             selected: _selected == UserRole.owner,

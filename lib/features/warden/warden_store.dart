@@ -14,7 +14,15 @@ StaffMember? currentWardenAssignment(WidgetRef ref) {
   }
   return ref
       .read(staffProvider)
-      .where((member) => member.phone == user.phone && member.active)
+      .where(
+        (member) =>
+            (user.wardenInvitationId == null
+                ? member.phone == user.phone
+                : member.id == user.wardenInvitationId) &&
+            member.phone == user.phone &&
+            member.active &&
+            member.registered,
+      )
       .firstOrNull;
 }
 

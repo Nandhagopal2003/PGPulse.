@@ -16,6 +16,7 @@ abstract final class SessionKeys {
   static const phone = 'session_phone';
   static const name = 'session_name';
   static const role = 'session_role';
+  static const wardenInvitationId = 'session_warden_invitation_id';
 }
 
 final authProvider = NotifierProvider<AuthNotifier, AppUser?>(AuthNotifier.new);
@@ -51,7 +52,7 @@ class DemoAccountsNotifier extends Notifier<List<DemoAccount>> {
       (existing) =>
           existing.phone == account.phone ||
           (normalizedEmail != null &&
-              existing.email?.toLowerCase() == normalizedEmail),
+              existing.email?.trim().toLowerCase() == normalizedEmail),
     )) {
       throw StateError('An account already uses that phone or email.');
     }
@@ -105,6 +106,7 @@ class DemoAccountsNotifier extends Notifier<List<DemoAccount>> {
       email: account.email,
       passwordSalt: account.passwordSalt,
       passwordHash: account.passwordHash,
+      wardenInvitationId: account.wardenInvitationId,
       isSeeded: account.isSeeded,
     );
     final saved = await ref
@@ -124,6 +126,7 @@ Future<void> clearPersistedDemoSession(SharedPreferences prefs) async {
   await prefs.remove(SessionKeys.phone);
   await prefs.remove(SessionKeys.name);
   await prefs.remove(SessionKeys.role);
+  await prefs.remove(SessionKeys.wardenInvitationId);
 }
 
 class AuthNotifier extends Notifier<AppUser?> {
@@ -133,6 +136,7 @@ class AuthNotifier extends Notifier<AppUser?> {
     final phone = prefs.getString(SessionKeys.phone);
     final name = prefs.getString(SessionKeys.name);
     final roleName = prefs.getString(SessionKeys.role);
+    final invitationId = prefs.getString(SessionKeys.wardenInvitationId);
     if (phone == null || name == null || roleName == null) {
       return null;
     }
@@ -141,10 +145,21 @@ class AuthNotifier extends Notifier<AppUser?> {
         if (role == UserRole.warden &&
             !ref
                 .read(staffProvider)
-                .any((member) => member.phone == phone && member.active)) {
+                .any(
+                  (member) =>
+                      member.phone == phone &&
+                      member.active &&
+                      member.registered &&
+                      (invitationId == null || member.id == invitationId),
+                )) {
           return null;
         }
-        return AppUser(name: name, phone: phone, role: role);
+        return AppUser(
+          name: name,
+          phone: phone,
+          role: role,
+          wardenInvitationId: invitationId,
+        );
       }
     }
     return null;
@@ -154,14 +169,27 @@ class AuthNotifier extends Notifier<AppUser?> {
     if (user.role == UserRole.warden &&
         !ref
             .read(staffProvider)
-            .any((member) => member.phone == user.phone && member.active)) {
+            .any(
+              (member) =>
+                  member.phone == user.phone &&
+                  member.active &&
+                  member.registered &&
+                  (user.wardenInvitationId == null ||
+                      member.id == user.wardenInvitationId),
+            )) {
       throw StateError('This Warden account is inactive or unassigned.');
     }
     final prefs = ref.read(sharedPreferencesProvider);
     final phoneSaved = await prefs.setString(SessionKeys.phone, user.phone);
     final nameSaved = await prefs.setString(SessionKeys.name, user.name);
     final roleSaved = await prefs.setString(SessionKeys.role, user.role.name);
-    if (!phoneSaved || !nameSaved || !roleSaved) {
+    final invitationSaved = user.wardenInvitationId == null
+        ? await prefs.remove(SessionKeys.wardenInvitationId)
+        : await prefs.setString(
+            SessionKeys.wardenInvitationId,
+            user.wardenInvitationId!,
+          );
+    if (!phoneSaved || !nameSaved || !roleSaved || !invitationSaved) {
       throw StateError('Could not save the local demo session.');
     }
     state = user;
@@ -179,7 +207,12 @@ class AuthNotifier extends Notifier<AppUser?> {
             !ref
                 .read(staffProvider)
                 .any(
-                  (member) => member.phone == account.phone && member.active,
+                  (member) =>
+                      member.phone == account.phone &&
+                      member.active &&
+                      member.registered &&
+                      (account.wardenInvitationId == null ||
+                          member.id == account.wardenInvitationId),
                 )) {
           return false;
         }
@@ -188,6 +221,40 @@ class AuthNotifier extends Notifier<AppUser?> {
       }
     }
     return false;
+  }
+
+  Future<void> registerInvitedWarden(DemoAccountDraft draft) async {
+    if (!draft.wardenRegistration) {
+      throw StateError('Warden registration must use an owner invitation.');
+    }
+    final email = draft.email.trim().toLowerCase();
+    final invitation = ref
+        .read(staffProvider)
+        .where(
+          (member) =>
+              member.email?.trim().toLowerCase() == email &&
+              member.phone == draft.phone &&
+              member.active &&
+              !member.registered,
+        )
+        .firstOrNull;
+    if (invitation == null) {
+      throw StateError('No Warden invitation found. Contact your PG owner.');
+    }
+
+    final account = draft.toAccount(
+      UserRole.warden,
+      wardenInvitationId: invitation.id,
+    );
+    await ref.read(demoAccountsProvider.notifier).add(account);
+    final registered = ref
+        .read(staffProvider.notifier)
+        .registerInvitation(invitation.id, draft.name);
+    if (!registered) {
+      await ref.read(demoAccountsProvider.notifier).removeWarden(draft.phone);
+      throw StateError('No Warden invitation found. Contact your PG owner.');
+    }
+    await login(account.toAppUser());
   }
 
   Future<void> logout() async {

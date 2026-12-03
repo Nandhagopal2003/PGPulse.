@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/widgets/primary_button.dart';
+import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/auth/auth_flow.dart';
 import 'package:pgpulse/features/auth/demo_accounts.dart';
@@ -20,6 +21,7 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _login = false;
+  bool _wardenSignup = false;
   bool _passwordVisible = false;
   bool _busy = false;
   String? _error;
@@ -79,6 +81,20 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
         setState(() => _error = 'Password must be at least 8 characters.');
         return;
       }
+      if (_wardenSignup &&
+          !ref.read(staffProvider).any(
+            (member) =>
+                member.email?.trim().toLowerCase() == email &&
+                member.phone == phone &&
+                member.active &&
+                !member.registered,
+          )) {
+        setState(
+          () => _error =
+              'No Warden invitation found. Contact your PG owner.',
+        );
+        return;
+      }
       final exists = ref
           .read(demoAccountsProvider)
           .any(
@@ -101,6 +117,7 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
           email: email,
           phone: phone,
           password: password,
+          wardenRegistration: _wardenSignup,
         );
       } finally {
         if (mounted) setState(() => _busy = false);
@@ -160,6 +177,7 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
                       selected: !_login,
                       onTap: () => setState(() {
                         _login = false;
+                        _wardenSignup = false;
                         _error = null;
                       }),
                     ),
@@ -170,6 +188,7 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
                       selected: _login,
                       onTap: () => setState(() {
                         _login = true;
+                        _wardenSignup = false;
                         _error = null;
                       }),
                     ),
@@ -194,6 +213,30 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
             ),
             const SizedBox(height: 18),
             if (!_login) ...[
+              if (_wardenSignup)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => setState(() {
+                      _wardenSignup = false;
+                      _error = null;
+                    }),
+                    icon: const Icon(Icons.arrow_back, size: 16),
+                    label: const Text('Sign up as Owner or Tenant instead'),
+                  ),
+                )
+              else
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => setState(() {
+                      _wardenSignup = true;
+                      _error = null;
+                    }),
+                    icon: const Icon(Icons.badge_outlined, size: 16),
+                    label: const Text('Warden? Register with an invitation'),
+                  ),
+                ),
               _AuthField(hint: 'Full Name', controller: _nameController),
               const SizedBox(height: 10),
               _AuthField(

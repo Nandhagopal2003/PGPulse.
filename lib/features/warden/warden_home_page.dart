@@ -16,8 +16,17 @@ class WardenHomePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(staffProvider);
     final staff = currentWardenAssignment(ref);
-    final pgName = staff?.building ?? 'No assigned PG';
+    final pg = ref
+        .watch(ownerPgsProvider)
+        .where((item) => item.id == staff?.pgId)
+        .firstOrNull;
+    final pgName = pg?.name ?? staff?.building ?? 'No assigned PG';
+    final readings = [
+      for (final reading in ref.watch(ebReadingsProvider))
+        if (reading.pgId == staff?.pgId) reading,
+    ]..sort((a, b) => b.savedAt.compareTo(a.savedAt));
     final today = DateTime.now();
     final log = ref
         .watch(gateLogProvider)
@@ -40,6 +49,17 @@ class WardenHomePage extends ConsumerWidget {
             height: 1.2,
           ),
         ),
+        if (pg != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            '${pg.area} · ${pg.address}',
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: AppColors.text,
+            ),
+          ),
+        ],
         const SizedBox(height: 4),
         Text(
           'Today · ${formatDate(today)}',
@@ -50,6 +70,28 @@ class WardenHomePage extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 20),
+        const _SectionTitle('Recent EB readings', 'மின் அளவுகள்'),
+        const SizedBox(height: 8),
+        if (readings.isEmpty)
+          const _EmptyLine('No meter readings yet')
+        else
+          for (final reading in readings.take(3)) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.text, width: 1.2),
+              ),
+              child: Text(
+                'Room ${reading.roomNumber} · ${reading.units} units · ${reading.status.name}',
+                style: const TextStyle(fontSize: 16),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        const SizedBox(height: 12),
         const _SectionTitle('Check-ins', 'நுழைவு'),
         const SizedBox(height: 8),
         if (checkIns.isEmpty)
