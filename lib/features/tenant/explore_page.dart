@@ -43,7 +43,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     final listings = [
       for (final pg in ref.watch(listingsProvider))
         pg.copyWith(bedsAvailable: listedBeds(pg, bookings)),
-    ].where(_query.matches).toList();
+    ].where(_query.matches).toList()..sort(_query.sort.compare);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -188,6 +188,22 @@ class _FilterSheetState extends State<_FilterSheet> {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               children: [
                 Text('Filters', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 16),
+                Text('Sort', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<ExploreSort>(
+                  value: _draft.sort,
+                  decoration: const InputDecoration(),
+                  items: [
+                    for (final sort in ExploreSort.values)
+                      DropdownMenuItem(value: sort, child: Text(sort.label)),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() => _draft = _draft.copyWith(sort: value));
+                    }
+                  },
+                ),
                 const SizedBox(height: 16),
                 Text(
                   '${formatInr(_draft.minBudget)} – ${formatInr(_draft.maxBudget)}',

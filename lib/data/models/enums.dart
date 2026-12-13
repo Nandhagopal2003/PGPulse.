@@ -95,3 +95,15 @@ extension PayLaterStatusX on PayLaterStatus {
     PayLaterStatus.rejected => 'Rejected',
   };
 }
+
+enum LeaveRequestStatus { pending, approved, rejected, cancelled, completed }
+
+extension LeaveRequestStatusX on LeaveRequestStatus {
+  String get label => switch (this) {
+    LeaveRequestStatus.pending => 'Pending',
+    LeaveRequestStatus.approved => 'Approved',
+    LeaveRequestStatus.rejected => 'Rejected',
+    LeaveRequestStatus.cancelled => 'Cancelled',
+    LeaveRequestStatus.completed => 'Completed',
+  };
+}

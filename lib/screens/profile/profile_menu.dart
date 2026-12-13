@@ -3,8 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/auth/confirm_logout.dart';
+import 'package:pgpulse/features/tenant/bookings_page.dart';
 import 'package:pgpulse/features/tenant/tenant_experience.dart';
+import 'package:pgpulse/features/tenant/tenant_profile_page.dart';
+import 'package:pgpulse/screens/profile/notifications_screen.dart';
 import 'package:pgpulse/screens/profile/placeholder_screen.dart';
+import 'package:pgpulse/screens/profile/settings_screen.dart';
+import 'package:pgpulse/screens/profile/support_screen.dart';
+import 'package:pgpulse/screens/profile/transactions_screen.dart';
 
 class TenantAvatarButton extends ConsumerWidget {
   const TenantAvatarButton({super.key});
@@ -70,14 +76,53 @@ class TenantAvatarButton extends ConsumerWidget {
         email: email,
         initial: initial,
         onNavigate: (title) {
+          final page = switch (title) {
+            'My Profile' => const TenantProfilePage(),
+            'Booking History' => const BookingsPage(),
+            'Transactions & Payments' => const TransactionsScreen(),
+            'Notifications' => const NotificationsScreen(),
+            'Help & Support' => const SupportScreen(),
+            'Settings' => const SettingsScreen(),
+            _ => ProfilePlaceholderScreen(title: title),
+          };
           Navigator.of(context).push(
             MaterialPageRoute<void>(
-              builder: (_) => ProfilePlaceholderScreen(title: title),
+              builder: (_) => switch (title) {
+                'My Profile' => Scaffold(
+                  appBar: AppBar(title: const Text('My Profile')),
+                  body: page,
+                ),
+                'Booking History' => Scaffold(
+                  appBar: AppBar(title: const Text('Booking History')),
+                  body: page,
+                ),
+                'Transactions & Payments' => page,
+                'Notifications' => page,
+                'Settings' => page,
+                _ => page,
+              },
             ),
           );
         },
         onSignOut: () => confirmAndLogout(context, ref),
       ),
+    );
+  }
+}
+
+class TenantNotificationButton extends StatelessWidget {
+  const TenantNotificationButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: 'Notifications',
+      onPressed: () {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const NotificationsScreen()),
+        );
+      },
+      icon: const Icon(Icons.notifications_none),
     );
   }
 }

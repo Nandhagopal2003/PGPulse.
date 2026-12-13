@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pgpulse/data/models/enums.dart';
+import 'package:pgpulse/data/models/leave_request.dart';
 import 'package:pgpulse/data/providers.dart';
 
 void main() {
@@ -72,5 +73,94 @@ void main() {
           .status,
       ComplaintStatus.resolved,
     );
+  });
+
+  test(
+    'leave request approval does not vacate until move-out is confirmed',
+    () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final now = DateTime(2026, 12, 13);
+      final request = LeaveRequest(
+        id: 'leave_test',
+        pgId: 'pg_balaji',
+        bookingId: 'booking_test',
+        tenantName: 'Arun',
+        tenantPhone: '9000000002',
+        bedId: '101A',
+        roomNumber: '101',
+        requestedMoveOut: DateTime(2026, 12, 20),
+        reason: 'Job change',
+        remarks: '',
+        status: LeaveRequestStatus.pending,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      expect(
+        container.read(leaveRequestsProvider.notifier).submit(request),
+        isTrue,
+      );
+      expect(
+        container
+            .read(ownerBedsProvider)
+            .singleWhere((bed) => bed.id == '101A')
+            .status,
+        BedStatus.paid,
+      );
+
+      expect(
+        container
+            .read(leaveRequestsProvider.notifier)
+            .approve(request.id, 'Approved for the requested date.'),
+        isTrue,
+      );
+      expect(
+        container
+            .read(ownerBedsProvider)
+            .singleWhere((bed) => bed.id == '101A')
+            .status,
+        BedStatus.paid,
+      );
+
+      expect(
+        container.read(leaveRequestsProvider.notifier).complete(request.id),
+        isTrue,
+      );
+      expect(
+        container
+            .read(leaveRequestsProvider)
+            .singleWhere((item) => item.id == request.id)
+            .status,
+        LeaveRequestStatus.completed,
+      );
+      expect(
+        container
+            .read(ownerBedsProvider)
+            .singleWhere((bed) => bed.id == '101A')
+            .status,
+        BedStatus.vacant,
+      );
+    },
+  );
+
+  test('owner complaint response is persisted in the complaint model', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    container
+        .read(complaintsProvider.notifier)
+        .respond(
+          'cmp_wifi',
+          ComplaintStatus.inProgress,
+          'The router technician has been assigned.',
+        );
+
+    final complaint = container
+        .read(complaintsProvider)
+        .singleWhere((item) => item.id == 'cmp_wifi');
+    expect(complaint.status, ComplaintStatus.inProgress);
+    expect(complaint.response, 'The router technician has been assigned.');
+    expect(complaint.respondedAt, isNotNull);
   });
 }

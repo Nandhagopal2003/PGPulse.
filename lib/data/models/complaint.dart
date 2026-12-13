@@ -11,6 +11,8 @@ class Complaint {
     required this.detail,
     required this.status,
     required this.createdAt,
+    this.response,
+    this.respondedAt,
   });
 
   final String id;
@@ -22,6 +24,8 @@ class Complaint {
   final String detail;
   final ComplaintStatus status;
   final DateTime createdAt;
+  final String? response;
+  final DateTime? respondedAt;
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -33,6 +37,8 @@ class Complaint {
     'detail': detail,
     'status': status.name,
     'createdAt': createdAt.toIso8601String(),
+    'response': response,
+    'respondedAt': respondedAt?.toIso8601String(),
   };
 
   factory Complaint.fromJson(Object? value) {
@@ -47,10 +53,19 @@ class Complaint {
       detail: json['detail'] as String,
       status: ComplaintStatus.values.byName(json['status'] as String),
       createdAt: DateTime.parse(json['createdAt'] as String),
+      response: json['response'] as String?,
+      respondedAt: json['respondedAt'] == null
+          ? null
+          : DateTime.parse(json['respondedAt'] as String),
     );
   }
 
-  Complaint copyWith({ComplaintStatus? status}) {
+  Complaint copyWith({
+    ComplaintStatus? status,
+    String? response,
+    bool clearResponse = false,
+    DateTime? respondedAt,
+  }) {
     return Complaint(
       id: id,
       pgId: pgId,
@@ -61,6 +76,8 @@ class Complaint {
       detail: detail,
       status: status ?? this.status,
       createdAt: createdAt,
+      response: clearResponse ? null : response ?? this.response,
+      respondedAt: respondedAt ?? this.respondedAt,
     );
   }
 }

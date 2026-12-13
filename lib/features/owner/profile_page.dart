@@ -377,6 +377,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     required bool isNew,
   }) async {
     final owner = ref.read(authProvider)?.name ?? current.ownerName;
+    final ownerPhone = ref.read(authProvider)?.phone ?? current.ownerPhone;
     final id = isNew
         ? 'pg_${DateTime.now().microsecondsSinceEpoch}'
         : current.id;
@@ -387,6 +388,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             area: '',
             address: '',
             ownerName: owner,
+            ownerPhone: ownerPhone,
             floors: 1,
             totalBeds: 0,
             bedsAvailable: 0,

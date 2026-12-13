@@ -42,7 +42,7 @@ class TenantShell extends ConsumerWidget {
         selectedIndex: index,
         onSelected: (value) =>
             ref.read(tenantTabProvider.notifier).select(value),
-        appBarActions: const [TenantAvatarButton()],
+        appBarActions: const [TenantNotificationButton(), TenantAvatarButton()],
         pages: const [
           HomeScreen(),
           ExploreScreen(),

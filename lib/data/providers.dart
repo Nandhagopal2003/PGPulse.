@@ -5,6 +5,7 @@ import 'package:pgpulse/data/models/bed.dart';
 import 'package:pgpulse/data/models/booking.dart';
 import 'package:pgpulse/data/models/complaint.dart';
 import 'package:pgpulse/data/models/enums.dart';
+import 'package:pgpulse/data/models/leave_request.dart';
 import 'package:pgpulse/data/models/pay_later_request.dart';
 import 'package:pgpulse/data/models/pg.dart';
 import 'package:pgpulse/data/models/pg_listing.dart';
@@ -661,6 +662,23 @@ class ComplaintsNotifier extends PersistedListNotifier<Complaint> {
     ];
     persist();
   }
+
+  void respond(String id, ComplaintStatus status, String response) {
+    final trimmed = response.trim();
+    state = [
+      for (final complaint in state)
+        if (complaint.id == id)
+          complaint.copyWith(
+            status: status,
+            response: trimmed,
+            clearResponse: trimmed.isEmpty,
+            respondedAt: trimmed.isEmpty ? null : DateTime.now(),
+          )
+        else
+          complaint,
+    ];
+    persist();
+  }
 }
 
 enum PgPlan { free, pro }
@@ -869,6 +887,114 @@ class BookingsNotifier extends PersistedListNotifier<Booking> {
       return;
     }
     state = [booking, ...state];
+    persist();
+  }
+}
+
+final leaveRequestsProvider =
+    NotifierProvider<LeaveRequestsNotifier, List<LeaveRequest>>(
+      LeaveRequestsNotifier.new,
+    );
+
+class LeaveRequestsNotifier extends PersistedListNotifier<LeaveRequest> {
+  @override
+  String get storageKey => LocalDataKeys.leaveRequests;
+
+  @override
+  List<LeaveRequest> get defaultValues => const [];
+
+  @override
+  LeaveRequest decodeValue(Object? value) => LeaveRequest.fromJson(value);
+
+  @override
+  Map<String, Object?> encodeValue(LeaveRequest value) => value.toJson();
+
+  bool submit(LeaveRequest request) {
+    final alreadyActive = state.any(
+      (item) =>
+          item.bookingId == request.bookingId &&
+          (item.status == LeaveRequestStatus.pending ||
+              item.status == LeaveRequestStatus.approved),
+    );
+    if (alreadyActive) {
+      return false;
+    }
+    state = [request, ...state];
+    persist();
+    return true;
+  }
+
+  bool cancel(String id) {
+    final request = state.where((item) => item.id == id).firstOrNull;
+    if (request == null || request.status != LeaveRequestStatus.pending) {
+      return false;
+    }
+    _update(
+      id,
+      status: LeaveRequestStatus.cancelled,
+      ownerResponse: null,
+      clearOwnerResponse: true,
+    );
+    return true;
+  }
+
+  bool approve(String id, String response) {
+    final request = state.where((item) => item.id == id).firstOrNull;
+    if (request == null || request.status != LeaveRequestStatus.pending) {
+      return false;
+    }
+    _update(
+      id,
+      status: LeaveRequestStatus.approved,
+      ownerResponse: response.trim(),
+    );
+    return true;
+  }
+
+  bool reject(String id, String response) {
+    final request = state.where((item) => item.id == id).firstOrNull;
+    if (request == null ||
+        request.status != LeaveRequestStatus.pending ||
+        response.trim().isEmpty) {
+      return false;
+    }
+    _update(
+      id,
+      status: LeaveRequestStatus.rejected,
+      ownerResponse: response.trim(),
+    );
+    return true;
+  }
+
+  bool complete(String id) {
+    final request = state.where((item) => item.id == id).firstOrNull;
+    if (request == null || request.status != LeaveRequestStatus.approved) {
+      return false;
+    }
+    ref.read(ownerBedsProvider.notifier).markVacant(request.bedId);
+    _update(id, status: LeaveRequestStatus.completed);
+    return true;
+  }
+
+  void _update(
+    String id, {
+    required LeaveRequestStatus status,
+    String? ownerResponse,
+    bool clearOwnerResponse = false,
+  }) {
+    final now = DateTime.now();
+    state = [
+      for (final request in state)
+        if (request.id == id)
+          request.copyWith(
+            status: status,
+            ownerResponse: ownerResponse,
+            clearOwnerResponse: clearOwnerResponse,
+            updatedAt: now,
+          )
+        else
+          request,
+    ];
     persist();
   }
 }

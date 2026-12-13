@@ -12,6 +12,7 @@ class ExploreQuery {
     this.ac,
     this.food,
     this.gender,
+    this.sort = ExploreSort.recommended,
   });
 
   static const minLimit = 4000;
@@ -25,6 +26,7 @@ class ExploreQuery {
   final bool? ac;
   final bool? food;
   final PgGender? gender;
+  final ExploreSort sort;
 
   bool get hasSheetFilters =>
       minBudget != minLimit ||
@@ -32,7 +34,8 @@ class ExploreQuery {
       sharing.isNotEmpty ||
       ac != null ||
       food != null ||
-      gender != null;
+      gender != null ||
+      sort != ExploreSort.recommended;
 
   ExploreQuery copyWith({
     String? query,
@@ -47,6 +50,7 @@ class ExploreQuery {
     bool clearFood = false,
     PgGender? gender,
     bool clearGender = false,
+    ExploreSort? sort,
   }) {
     return ExploreQuery(
       query: query ?? this.query,
@@ -57,6 +61,7 @@ class ExploreQuery {
       ac: clearAc ? null : (ac ?? this.ac),
       food: clearFood ? null : (food ?? this.food),
       gender: clearGender ? null : (gender ?? this.gender),
+      sort: sort ?? this.sort,
     );
   }
 
@@ -72,6 +77,7 @@ class ExploreQuery {
         return false;
       }
     }
+
     if (area != null && pg.area != area) {
       return false;
     }
@@ -92,6 +98,24 @@ class ExploreQuery {
     }
     return true;
   }
+}
+
+enum ExploreSort { recommended, rentLow, rentHigh, name }
+
+extension ExploreSortX on ExploreSort {
+  String get label => switch (this) {
+    ExploreSort.recommended => 'Recommended',
+    ExploreSort.rentLow => 'Rent: low to high',
+    ExploreSort.rentHigh => 'Rent: high to low',
+    ExploreSort.name => 'Name',
+  };
+
+  int compare(Pg first, Pg second) => switch (this) {
+    ExploreSort.recommended => 0,
+    ExploreSort.rentLow => first.priceFrom.compareTo(second.priceFrom),
+    ExploreSort.rentHigh => second.priceFrom.compareTo(first.priceFrom),
+    ExploreSort.name => first.name.compareTo(second.name),
+  };
 }
 
 bool holdsListedBed(Booking booking) {

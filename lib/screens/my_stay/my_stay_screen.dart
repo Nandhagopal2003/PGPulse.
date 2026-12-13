@@ -6,11 +6,13 @@ import 'package:pgpulse/core/utils/formatters.dart';
 import 'package:pgpulse/core/widgets/empty_state.dart';
 import 'package:pgpulse/data/models/booking.dart';
 import 'package:pgpulse/data/models/enums.dart';
+import 'package:pgpulse/data/models/leave_request.dart';
 import 'package:pgpulse/data/models/pg.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/tenant/tenant_tab.dart';
 import 'package:pgpulse/screens/my_stay/active_stay_card.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class MyStayScreen extends ConsumerWidget {
   const MyStayScreen({super.key});
@@ -42,6 +44,11 @@ class MyStayScreen extends ConsumerWidget {
     final listings = ref.watch(listingsProvider);
     final area = _areaFor(listings, stay.pgId);
     final roomBed = roomAndBed(stay);
+    final pg = listings.where((item) => item.id == stay.pgId).firstOrNull;
+    final leaveRequest = ref
+        .watch(leaveRequestsProvider)
+        .where((item) => item.bookingId == stay.id)
+        .firstOrNull;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -99,7 +106,7 @@ class MyStayScreen extends ConsumerWidget {
             _QuickAction(
               icon: Icons.phone_outlined,
               label: 'Contact owner',
-              onTap: () => _showTodo(context, 'Owner contact'),
+              onTap: () => _contactOwner(context, pg?.ownerPhone),
             ),
             _QuickAction(
               icon: Icons.lock_outline,
@@ -109,10 +116,29 @@ class MyStayScreen extends ConsumerWidget {
             _QuickAction(
               icon: Icons.login_outlined,
               label: 'Leave request',
-              onTap: () => _showTodo(context, 'Leave request'),
+              onTap: () => _openLeaveRequest(context, ref, stay),
             ),
           ],
         ),
+        if (leaveRequest != null) ...[
+          const SizedBox(height: 20),
+          _LeaveRequestStatusCard(
+            request: leaveRequest,
+            onCancel: leaveRequest.status == LeaveRequestStatus.pending
+                ? () {
+                    if (ref
+                        .read(leaveRequestsProvider.notifier)
+                        .cancel(leaveRequest.id)) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Leave request cancelled.'),
+                        ),
+                      );
+                    }
+                  }
+                : null,
+          ),
+        ],
       ],
     );
   }
@@ -129,6 +155,108 @@ class MyStayScreen extends ConsumerWidget {
       SnackBar(
         // TODO: Connect this action to the backend workflow.
         content: Text('$feature is not connected yet.'),
+      ),
+    );
+  }
+
+  Future<void> _contactOwner(BuildContext context, String? ownerPhone) async {
+    if (ownerPhone == null || ownerPhone.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('The owner phone is not available.')),
+      );
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.call_outlined),
+              title: const Text('Call owner'),
+              onTap: () {
+                Navigator.of(context).pop();
+                _launchOwner(
+                  context,
+                  Uri(scheme: 'tel', path: '+91$ownerPhone'),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.chat_outlined),
+              title: const Text('WhatsApp owner'),
+              onTap: () {
+                Navigator.of(context).pop();
+                _launchOwner(
+                  context,
+                  Uri.parse(
+                    'https://wa.me/91$ownerPhone?text=${Uri.encodeComponent('Hello, I am a tenant at your PG.')}',
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _launchOwner(BuildContext context, Uri uri) async {
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open the external app.')),
+        );
+      }
+    } on Exception {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open the external app.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _openLeaveRequest(
+    BuildContext context,
+    WidgetRef ref,
+    Booking stay,
+  ) async {
+    final draft = await showDialog<_LeaveRequestDraft>(
+      context: context,
+      builder: (_) => const _LeaveRequestForm(),
+    );
+    if (draft == null || !context.mounted) return;
+    final now = DateTime.now();
+    final submitted = ref
+        .read(leaveRequestsProvider.notifier)
+        .submit(
+          LeaveRequest(
+            id: 'leave_${now.microsecondsSinceEpoch}',
+            pgId: stay.pgId,
+            bookingId: stay.id,
+            tenantName: stay.guestName,
+            tenantPhone: stay.phone,
+            bedId: stay.bedCode ?? '',
+            roomNumber: roomAndBed(stay).room,
+            requestedMoveOut: draft.moveOut,
+            reason: draft.reason,
+            remarks: draft.remarks,
+            status: LeaveRequestStatus.pending,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          submitted
+              ? 'Leave request submitted. Your bed remains occupied.'
+              : 'You already have an active leave request.',
+        ),
       ),
     );
   }
@@ -158,31 +286,238 @@ class MyStayScreen extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Future<void> _raiseComplaint(
-    BuildContext context,
-    WidgetRef ref,
-    Booking stay,
-  ) async {
-    final draft = await showDialog<_ComplaintDraft>(
-      context: context,
-      builder: (_) => const _ComplaintForm(),
+class _LeaveRequestStatusCard extends StatelessWidget {
+  const _LeaveRequestStatusCard({
+    required this.request,
+    required this.onCancel,
+  });
+
+  final LeaveRequest request;
+  final VoidCallback? onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (request.status) {
+      LeaveRequestStatus.pending => AppColors.notice,
+      LeaveRequestStatus.approved => AppColors.paid,
+      LeaveRequestStatus.rejected => AppColors.vacant,
+      LeaveRequestStatus.cancelled => AppColors.textMuted,
+      LeaveRequestStatus.completed => AppColors.primary,
+    };
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: AppDecorations.card,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Leave request',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  request.status.label,
+                  style: TextStyle(color: color, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text('Move-out: ${formatDate(request.requestedMoveOut)}'),
+          Text('Reason: ${request.reason}'),
+          if (request.remarks.isNotEmpty) Text(request.remarks),
+          if (request.ownerResponse != null &&
+              request.ownerResponse!.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Owner response',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            Text(request.ownerResponse!),
+          ],
+          if (onCancel != null) ...[
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: onCancel,
+              child: const Text('Cancel request'),
+            ),
+          ],
+        ],
+      ),
     );
-    if (draft == null || !context.mounted) return;
-    ref
-        .read(complaintsProvider.notifier)
-        .raise(
-          pgId: stay.pgId,
-          tenantId: stay.id,
-          tenantName: stay.guestName,
-          roomNumber: stay.bedCode ?? 'Not assigned',
-          title: draft.title,
-          detail: draft.detail,
-        );
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Complaint submitted.')));
   }
+}
+
+class _LeaveRequestDraft {
+  const _LeaveRequestDraft({
+    required this.moveOut,
+    required this.reason,
+    required this.remarks,
+  });
+
+  final DateTime moveOut;
+  final String reason;
+  final String remarks;
+}
+
+class _LeaveRequestForm extends StatefulWidget {
+  const _LeaveRequestForm();
+
+  @override
+  State<_LeaveRequestForm> createState() => _LeaveRequestFormState();
+}
+
+class _LeaveRequestFormState extends State<_LeaveRequestForm> {
+  final _form = GlobalKey<FormState>();
+  final _remarks = TextEditingController();
+  DateTime? _moveOut;
+  String _reason = 'Personal reasons';
+  String? _error;
+
+  @override
+  void dispose() {
+    _remarks.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final today = DateTime.now();
+    final selected = await showDatePicker(
+      context: context,
+      firstDate: today,
+      lastDate: DateTime(today.year + 2),
+      initialDate: _moveOut ?? today.add(const Duration(days: 1)),
+    );
+    if (selected != null) setState(() => _moveOut = selected);
+  }
+
+  void _submit() {
+    if (!_form.currentState!.validate() || _moveOut == null) {
+      setState(() => _error = 'Choose your requested move-out date.');
+      return;
+    }
+    Navigator.of(context).pop(
+      _LeaveRequestDraft(
+        moveOut: _moveOut!,
+        reason: _reason,
+        remarks: _remarks.text.trim(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Request leave'),
+      content: Form(
+        key: _form,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _pickDate,
+                icon: const Icon(Icons.calendar_today_outlined),
+                label: Text(
+                  _moveOut == null
+                      ? 'Requested move-out date'
+                      : formatDate(_moveOut!),
+                ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: _reason,
+                decoration: const InputDecoration(labelText: 'Reason'),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'Personal reasons',
+                    child: Text('Personal reasons'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Job change',
+                    child: Text('Job change'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Moving to another PG',
+                    child: Text('Moving to another PG'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Health reasons',
+                    child: Text('Health reasons'),
+                  ),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _reason = value);
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _remarks,
+                minLines: 2,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  labelText: 'Additional remarks (optional)',
+                ),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Submit')),
+      ],
+    );
+  }
+}
+
+Future<void> _raiseComplaint(
+  BuildContext context,
+  WidgetRef ref,
+  Booking stay,
+) async {
+  final draft = await showDialog<_ComplaintDraft>(
+    context: context,
+    builder: (_) => const _ComplaintForm(),
+  );
+  if (draft == null || !context.mounted) return;
+  ref
+      .read(complaintsProvider.notifier)
+      .raise(
+        pgId: stay.pgId,
+        tenantId: stay.id,
+        tenantName: stay.guestName,
+        roomNumber: stay.bedCode ?? 'Not assigned',
+        title: draft.title,
+        detail: draft.detail,
+      );
+  ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(const SnackBar(content: Text('Complaint submitted.')));
 }
 
 class _DetailItem extends StatelessWidget {

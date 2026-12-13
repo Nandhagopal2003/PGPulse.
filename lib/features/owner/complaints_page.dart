@@ -118,6 +118,66 @@ class _ComplaintCard extends ConsumerWidget {
     if (next == null) {
       return;
     }
-    ref.read(complaintsProvider.notifier).setStatus(complaint.id, next);
+    if (!context.mounted) {
+      return;
+    }
+    final response = await showDialog<String>(
+      context: context,
+      builder: (context) =>
+          _ComplaintResponseDialog(initial: complaint.response),
+    );
+    if (response == null || !context.mounted) {
+      return;
+    }
+    ref.read(complaintsProvider.notifier).respond(complaint.id, next, response);
+  }
+}
+
+class _ComplaintResponseDialog extends StatefulWidget {
+  const _ComplaintResponseDialog({required this.initial});
+
+  final String? initial;
+
+  @override
+  State<_ComplaintResponseDialog> createState() =>
+      _ComplaintResponseDialogState();
+}
+
+class _ComplaintResponseDialogState extends State<_ComplaintResponseDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initial);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Response to tenant'),
+      content: TextField(
+        controller: _controller,
+        minLines: 3,
+        maxLines: 5,
+        decoration: const InputDecoration(labelText: 'Response (optional)'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: const Text('Save'),
+        ),
+      ],
+    );
   }
 }

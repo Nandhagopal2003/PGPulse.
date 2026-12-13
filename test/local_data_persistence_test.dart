@@ -5,6 +5,7 @@ import 'package:pgpulse/data/local_data_store.dart';
 import 'package:pgpulse/data/mock_data.dart';
 import 'package:pgpulse/data/models/booking.dart';
 import 'package:pgpulse/data/models/enums.dart';
+import 'package:pgpulse/data/models/leave_request.dart';
 import 'package:pgpulse/data/models/pg_listing.dart';
 import 'package:pgpulse/data/models/rent_ledger.dart';
 import 'package:pgpulse/data/models/room.dart';
@@ -99,6 +100,25 @@ void main() {
             rent: 11000,
           ),
         );
+    final leaveRequest = LeaveRequest(
+      id: 'leave_persistence_test',
+      pgId: 'pg_balaji',
+      bookingId: 'booking_local_test',
+      tenantName: 'Hari',
+      tenantPhone: '9841011999',
+      bedId: '101A',
+      roomNumber: '101',
+      requestedMoveOut: DateTime(2026, 12, 20),
+      reason: 'Job change',
+      remarks: 'Please confirm.',
+      status: LeaveRequestStatus.pending,
+      createdAt: DateTime(2026, 12, 13),
+      updatedAt: DateTime(2026, 12, 13),
+    );
+    expect(
+      first.read(leaveRequestsProvider.notifier).submit(leaveRequest),
+      isTrue,
+    );
     first.read(savedPgsProvider.notifier).toggle('pg_guindy');
     first
         .read(staffProvider.notifier)
@@ -207,6 +227,13 @@ void main() {
           .read(bookingsProvider)
           .any((booking) => booking.id == 'booking_local_test'),
       isTrue,
+    );
+    expect(
+      restored
+          .read(leaveRequestsProvider)
+          .singleWhere((request) => request.id == leaveRequest.id)
+          .status,
+      LeaveRequestStatus.pending,
     );
     expect(restored.read(savedPgsProvider), contains('pg_guindy'));
     expect(
