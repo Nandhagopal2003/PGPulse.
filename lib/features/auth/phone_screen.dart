@@ -8,6 +8,7 @@ import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/auth/auth_flow.dart';
 import 'package:pgpulse/features/auth/demo_accounts.dart';
+import 'package:pgpulse/screens/profile/legal_document_screen.dart';
 
 class PhoneScreen extends ConsumerStatefulWidget {
   const PhoneScreen({super.key});
@@ -337,6 +338,28 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
               busy: _busy,
               backgroundColor: const Color(0xFF111111),
             ),
+            if (!_login) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text(
+                    'By signing up, you agree to ',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  TextButton(
+                    onPressed: () => _openLegalDocument(LegalDocument.terms),
+                    child: const Text('Terms & Conditions'),
+                  ),
+                  const Text(' and ', style: TextStyle(fontSize: 12)),
+                  TextButton(
+                    onPressed: () => _openLegalDocument(LegalDocument.privacy),
+                    child: const Text('Privacy Policy'),
+                  ),
+                ],
+              ),
+            ],
             if (_login) ...[
               const SizedBox(height: 10),
               OutlinedButton.icon(
@@ -359,6 +382,14 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  void _openLegalDocument(LegalDocument document) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LegalDocumentScreen(document: document),
       ),
     );
   }

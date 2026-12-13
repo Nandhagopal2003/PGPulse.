@@ -5,6 +5,7 @@ import 'package:pgpulse/core/theme/app_theme.dart';
 import 'package:pgpulse/core/utils/formatters.dart';
 import 'package:pgpulse/core/widgets/empty_state.dart';
 import 'package:pgpulse/core/widgets/status_chip.dart';
+import 'package:pgpulse/data/complaint_access.dart';
 import 'package:pgpulse/data/models/booking.dart';
 import 'package:pgpulse/data/models/complaint.dart';
 import 'package:pgpulse/data/models/enums.dart';
@@ -20,10 +21,13 @@ class SupportScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider);
     final stay = findActiveStay(ref.watch(bookingsProvider), user?.phone);
-    final complaints = [
-      for (final complaint in ref.watch(complaintsProvider))
-        if (complaint.tenantId == stay?.id) complaint,
-    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final complaints = complaintsForRole(
+      complaints: ref.watch(complaintsProvider),
+      role: user?.role,
+      tenantId: user?.phone,
+      pgId: stay?.pgId,
+    )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final warden = assignedWardenForPg(ref.watch(staffProvider), stay?.pgId);
     final ownerPhone = stay == null
         ? null
         : ref
@@ -31,14 +35,10 @@ class SupportScreen extends ConsumerWidget {
               .where((pg) => pg.id == stay.pgId)
               .firstOrNull
               ?.ownerPhone;
-    final wardenPhone = ref
-        .watch(demoAccountsProvider)
-        .where((account) => account.role == UserRole.warden)
-        .firstOrNull
-        ?.phone;
+    final wardenPhone = warden?.phone;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Help & Support')),
+      appBar: AppBar(title: const Text('Support')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
@@ -51,13 +51,26 @@ class SupportScreen extends ConsumerWidget {
             ).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
           ),
           const SizedBox(height: 16),
+          Text(
+            'Raise a Complaint',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 8),
           Row(
             children: [
               Expanded(
                 child: FilledButton.icon(
                   onPressed: stay == null
                       ? null
-                      : () => _raise(context, ref, stay, maintenance: false),
+                      : () => _raise(
+                          context,
+                          ref,
+                          stay,
+                          tenantId: user?.phone ?? stay.phone,
+                          assignedWardenId:
+                              warden?.id ?? Complaint.unassignedWardenId,
+                          maintenance: false,
+                        ),
                   icon: const Icon(Icons.report_outlined),
                   label: const Text('Raise complaint'),
                 ),
@@ -67,7 +80,15 @@ class SupportScreen extends ConsumerWidget {
                 child: OutlinedButton.icon(
                   onPressed: stay == null
                       ? null
-                      : () => _raise(context, ref, stay, maintenance: true),
+                      : () => _raise(
+                          context,
+                          ref,
+                          stay,
+                          tenantId: user?.phone ?? stay.phone,
+                          assignedWardenId:
+                              warden?.id ?? Complaint.unassignedWardenId,
+                          maintenance: true,
+                        ),
                   icon: const Icon(Icons.build_outlined),
                   label: const Text('Maintenance'),
                 ),
@@ -75,7 +96,23 @@ class SupportScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 20),
-          Text('Contact', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            'Contact PGPulse Support',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: AppDecorations.card,
+            child: const Text(
+              'PGPulse support contact details have not been configured in this app.',
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'Contact your stay',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 8),
           _ContactCard(
             icon: Icons.person_outline,
@@ -123,10 +160,7 @@ class SupportScreen extends ConsumerWidget {
                   ),
           ),
           const SizedBox(height: 20),
-          Text(
-            'Complaint status',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
+          Text('My Complaints', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
           if (complaints.isEmpty)
             const EmptyState(
@@ -184,6 +218,8 @@ class SupportScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     Booking stay, {
+    required String tenantId,
+    required String assignedWardenId,
     required bool maintenance,
   }) async {
     final draft = await showDialog<_ComplaintDraft>(
@@ -195,9 +231,14 @@ class SupportScreen extends ConsumerWidget {
         .read(complaintsProvider.notifier)
         .raise(
           pgId: stay.pgId,
-          tenantId: stay.id,
+          tenantId: tenantId,
           tenantName: stay.guestName,
+          roomId: roomAndBed(stay).room,
           roomNumber: stay.bedCode ?? 'Not assigned',
+          assignedWardenId: assignedWardenId,
+          category: maintenance
+              ? ComplaintCategory.maintenance
+              : ComplaintCategory.general,
           title: maintenance ? 'Maintenance: ${draft.title}' : draft.title,
           detail: draft.detail,
         );
@@ -317,11 +358,16 @@ class _ComplaintCard extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
-              StatusChip(label: complaint.status.label, color: color),
+              StatusChip(label: _statusLabel(complaint.status), color: color),
             ],
           ),
           const SizedBox(height: 4),
           Text(complaint.detail),
+          const SizedBox(height: 4),
+          Text(
+            complaint.category.label,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
           Text(
             formatDate(complaint.createdAt),
             style: Theme.of(context).textTheme.bodySmall,
@@ -339,6 +385,12 @@ class _ComplaintCard extends StatelessWidget {
     );
   }
 }
+
+String _statusLabel(ComplaintStatus status) => switch (status) {
+  ComplaintStatus.open => 'Pending',
+  ComplaintStatus.inProgress => 'In progress',
+  ComplaintStatus.resolved => 'Resolved',
+};
 
 class _ComplaintDraft {
   const _ComplaintDraft({required this.title, required this.detail});

@@ -615,6 +615,30 @@ final complaintsProvider =
 
 class ComplaintsNotifier extends PersistedListNotifier<Complaint> {
   @override
+  List<Complaint> build() {
+    final complaints = super.build();
+    final staff = ref.read(staffProvider);
+    return [
+      for (final complaint in complaints)
+        complaint.assignedWardenId == Complaint.unassignedWardenId
+            ? complaint.copyWith(
+                assignedWardenId:
+                    staff
+                        .where(
+                          (member) =>
+                              member.pgId == complaint.pgId &&
+                              member.active &&
+                              member.registered,
+                        )
+                        .firstOrNull
+                        ?.id ??
+                    Complaint.unassignedWardenId,
+              )
+            : complaint,
+    ];
+  }
+
+  @override
   String get storageKey => LocalDataKeys.complaints;
 
   @override
@@ -630,7 +654,10 @@ class ComplaintsNotifier extends PersistedListNotifier<Complaint> {
     required String pgId,
     required String tenantId,
     required String tenantName,
+    required String roomId,
     required String roomNumber,
+    required String assignedWardenId,
+    required ComplaintCategory category,
     required String title,
     required String detail,
   }) {
@@ -641,7 +668,10 @@ class ComplaintsNotifier extends PersistedListNotifier<Complaint> {
         pgId: pgId,
         tenantId: tenantId,
         tenantName: tenantName,
+        roomId: roomId,
         roomNumber: roomNumber,
+        assignedWardenId: assignedWardenId,
+        category: category,
         title: title,
         detail: detail,
         status: ComplaintStatus.open,

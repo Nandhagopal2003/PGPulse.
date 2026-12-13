@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/widgets/empty_state.dart';
 import 'package:pgpulse/core/widgets/status_chip.dart';
+import 'package:pgpulse/data/complaint_access.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
@@ -15,10 +16,12 @@ class NotificationsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider);
     final stay = findActiveStay(ref.watch(bookingsProvider), user?.phone);
-    final complaints = [
-      for (final complaint in ref.watch(complaintsProvider))
-        if (complaint.tenantId == stay?.id) complaint,
-    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final complaints = complaintsForRole(
+      complaints: ref.watch(complaintsProvider),
+      role: user?.role,
+      tenantId: user?.phone,
+      pgId: stay?.pgId,
+    )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     final leaveRequests = [
       for (final request in ref.watch(leaveRequestsProvider))
         if (request.bookingId == stay?.id) request,

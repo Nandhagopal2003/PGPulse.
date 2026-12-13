@@ -5,8 +5,9 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Logo } from "./Logo";
 
 const links = [
-  { label: "About", href: "#about" },
-  { label: "Features", href: "#features" },
+  { label: "Platform", href: "#platform" },
+  { label: "Roles", href: "#roles" },
+  { label: "How it works", href: "#how-it-works" },
   { label: "App", href: "#app" },
 ];
 
@@ -34,7 +35,7 @@ export function Navigation() {
             href="#download"
             className="rounded-full bg-[#ef3f43] px-5 py-2.5 text-sm font-bold text-white shadow-[0_8px_24px_rgba(239,63,67,0.28)] transition hover:-translate-y-0.5 hover:bg-[#dc3338]"
           >
-            Coming soon
+            Download
           </a>
         </div>
 
@@ -72,7 +73,7 @@ export function Navigation() {
               onClick={() => setOpen(false)}
               className="mt-2 block rounded-xl bg-[#ef3f43] px-4 py-3 text-center font-bold text-white"
             >
-              Coming soon
+              Download
             </a>
           </motion.div>
         )}

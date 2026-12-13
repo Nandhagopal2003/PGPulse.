@@ -113,7 +113,7 @@ void main() {
 
     const accounts = {
       'Ramesh': ['Beds', 'Rent & EB', 'Tenants', 'Profile'],
-      'Arun': ['Home', 'Explore', 'My Stay', 'Saved'],
+      'Arun': ['Home', 'Explore', 'My Stay', 'Support'],
       'Kumar': ['Today', 'Complaints', 'Rooms', 'Profile'],
       'Nandha': ['Queue', 'PGs', 'Revenue', 'Profile'],
     };

@@ -5,6 +5,7 @@ import 'package:pgpulse/core/theme/app_theme.dart';
 import 'package:pgpulse/core/utils/formatters.dart';
 import 'package:pgpulse/core/widgets/empty_state.dart';
 import 'package:pgpulse/core/widgets/status_chip.dart';
+import 'package:pgpulse/data/complaint_access.dart';
 import 'package:pgpulse/data/models/complaint.dart';
 import 'package:pgpulse/data/models/tenant.dart';
 import 'package:pgpulse/data/models/enums.dart';
@@ -44,10 +45,12 @@ class TenantDetailPage extends ConsumerWidget {
     final roomNumber =
         room?.number ?? tenant.roomNumber ?? tenant.bedId.substring(0, 3);
     final bedCode = bed?.code ?? tenant.bedCode ?? tenant.bedId.substring(3);
-    final complaints = [
-      for (final complaint in ref.watch(complaintsProvider))
-        if (complaint.tenantId == tenant.id) complaint,
-    ];
+    final complaints = complaintsForOwnerTenant(
+      complaints: ref.watch(complaintsProvider),
+      tenantId: tenant.id,
+      tenantPhone: tenant.phone,
+      pgId: tenant.pgId,
+    );
     final rentRow = ref
         .watch(rentRowsProvider)
         .where((row) => row.tenant.id == tenant.id)

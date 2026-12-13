@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pgpulse/data/local_data_store.dart';
 import 'package:pgpulse/data/mock_data.dart';
 import 'package:pgpulse/data/models/booking.dart';
+import 'package:pgpulse/data/models/complaint.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/leave_request.dart';
 import 'package:pgpulse/data/models/pg_listing.dart';
@@ -74,7 +75,10 @@ void main() {
           pgId: 'pg_guindy',
           tenantId: 'booking_local_test',
           tenantName: 'Hari',
+          roomId: 'A1',
           roomNumber: 'A1',
+          assignedWardenId: Complaint.unassignedWardenId,
+          category: ComplaintCategory.general,
           title: 'Water issue',
           detail: 'No water in the bathroom.',
         );

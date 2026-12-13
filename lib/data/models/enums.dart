@@ -60,9 +60,21 @@ enum ComplaintStatus { open, inProgress, resolved }
 
 extension ComplaintStatusX on ComplaintStatus {
   String get label => switch (this) {
-    ComplaintStatus.open => 'Open',
+    ComplaintStatus.open => 'Pending',
     ComplaintStatus.inProgress => 'In progress',
     ComplaintStatus.resolved => 'Resolved',
+  };
+}
+
+enum ComplaintCategory { general, maintenance, security, billing, other }
+
+extension ComplaintCategoryX on ComplaintCategory {
+  String get label => switch (this) {
+    ComplaintCategory.general => 'General',
+    ComplaintCategory.maintenance => 'Maintenance',
+    ComplaintCategory.security => 'Security',
+    ComplaintCategory.billing => 'Billing',
+    ComplaintCategory.other => 'Other',
   };
 }
 

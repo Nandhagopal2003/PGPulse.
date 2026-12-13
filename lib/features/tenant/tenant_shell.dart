@@ -7,7 +7,7 @@ import 'package:pgpulse/screens/explore/explore_screen.dart';
 import 'package:pgpulse/screens/home/home_screen.dart';
 import 'package:pgpulse/screens/my_stay/my_stay_screen.dart';
 import 'package:pgpulse/screens/profile/profile_menu.dart';
-import 'package:pgpulse/screens/saved/saved_screen.dart';
+import 'package:pgpulse/screens/profile/support_screen.dart';
 
 class TenantShell extends ConsumerWidget {
   const TenantShell({super.key});
@@ -47,7 +47,7 @@ class TenantShell extends ConsumerWidget {
           HomeScreen(),
           ExploreScreen(),
           MyStayScreen(),
-          SavedScreen(),
+          SupportScreen(),
         ],
         destinations: const [
           NavigationDestination(
@@ -66,9 +66,9 @@ class TenantShell extends ConsumerWidget {
             label: 'My Stay',
           ),
           NavigationDestination(
-            icon: Icon(Icons.favorite_border),
-            selectedIcon: Icon(Icons.favorite),
-            label: 'Saved',
+            icon: Icon(Icons.support_agent_outlined),
+            selectedIcon: Icon(Icons.support_agent),
+            label: 'Support',
           ),
         ],
       ),

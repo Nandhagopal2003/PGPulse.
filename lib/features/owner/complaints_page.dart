@@ -5,17 +5,23 @@ import 'package:pgpulse/core/theme/app_theme.dart';
 import 'package:pgpulse/core/utils/formatters.dart';
 import 'package:pgpulse/core/widgets/empty_state.dart';
 import 'package:pgpulse/core/widgets/status_chip.dart';
+import 'package:pgpulse/data/complaint_access.dart';
 import 'package:pgpulse/data/models/complaint.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/providers.dart';
+import 'package:pgpulse/features/auth/auth_provider.dart';
 
 class ComplaintsPage extends ConsumerWidget {
   const ComplaintsPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final complaints = [...ref.watch(complaintsProvider)]
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final user = ref.watch(authProvider);
+    final complaints = complaintsForRole(
+      complaints: ref.watch(complaintsProvider),
+      role: user?.role,
+      ownerPgIds: ref.watch(ownerPgsProvider).map((pg) => pg.id).toSet(),
+    )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     return Scaffold(
       appBar: AppBar(title: const Text('Complaints')),
@@ -75,6 +81,11 @@ class _ComplaintCard extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           Text(complaint.detail, style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height: 4),
+          Text(
+            complaint.category.label,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
           const SizedBox(height: 4),
           Text(
             formatDate(complaint.createdAt),

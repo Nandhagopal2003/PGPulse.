@@ -4,7 +4,9 @@ import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/theme/app_theme.dart';
 import 'package:pgpulse/core/utils/formatters.dart';
 import 'package:pgpulse/core/widgets/empty_state.dart';
+import 'package:pgpulse/data/complaint_access.dart';
 import 'package:pgpulse/data/models/booking.dart';
+import 'package:pgpulse/data/models/complaint.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/leave_request.dart';
 import 'package:pgpulse/data/models/pg.dart';
@@ -505,13 +507,18 @@ Future<void> _raiseComplaint(
     builder: (_) => const _ComplaintForm(),
   );
   if (draft == null || !context.mounted) return;
+  final user = ref.read(authProvider);
+  final warden = assignedWardenForPg(ref.read(staffProvider), stay.pgId);
   ref
       .read(complaintsProvider.notifier)
       .raise(
         pgId: stay.pgId,
-        tenantId: stay.id,
+        tenantId: user?.phone ?? stay.phone,
         tenantName: stay.guestName,
+        roomId: roomAndBed(stay).room,
         roomNumber: stay.bedCode ?? 'Not assigned',
+        assignedWardenId: warden?.id ?? Complaint.unassignedWardenId,
+        category: ComplaintCategory.general,
         title: draft.title,
         detail: draft.detail,
       );

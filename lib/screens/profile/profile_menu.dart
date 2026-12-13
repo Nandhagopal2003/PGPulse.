@@ -9,8 +9,8 @@ import 'package:pgpulse/features/tenant/tenant_profile_page.dart';
 import 'package:pgpulse/screens/profile/notifications_screen.dart';
 import 'package:pgpulse/screens/profile/placeholder_screen.dart';
 import 'package:pgpulse/screens/profile/settings_screen.dart';
-import 'package:pgpulse/screens/profile/support_screen.dart';
 import 'package:pgpulse/screens/profile/transactions_screen.dart';
+import 'package:pgpulse/screens/saved/saved_screen.dart';
 
 class TenantAvatarButton extends ConsumerWidget {
   const TenantAvatarButton({super.key});
@@ -78,10 +78,10 @@ class TenantAvatarButton extends ConsumerWidget {
         onNavigate: (title) {
           final page = switch (title) {
             'My Profile' => const TenantProfilePage(),
+            'Saved PGs' => const SavedScreen(),
             'Booking History' => const BookingsPage(),
             'Transactions & Payments' => const TransactionsScreen(),
             'Notifications' => const NotificationsScreen(),
-            'Help & Support' => const SupportScreen(),
             'Settings' => const SettingsScreen(),
             _ => ProfilePlaceholderScreen(title: title),
           };
@@ -90,6 +90,10 @@ class TenantAvatarButton extends ConsumerWidget {
               builder: (_) => switch (title) {
                 'My Profile' => Scaffold(
                   appBar: AppBar(title: const Text('My Profile')),
+                  body: page,
+                ),
+                'Saved PGs' => Scaffold(
+                  appBar: AppBar(title: const Text('Saved PGs')),
                   body: page,
                 ),
                 'Booking History' => Scaffold(
@@ -193,16 +197,37 @@ class ProfileMenuSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          for (final item in _menuItems)
-            ListTile(
-              leading: Icon(item.icon, color: AppColors.text),
-              title: Text(item.label),
-              onTap: () {
-                Navigator.of(context).pop();
-                onNavigate(item.label);
-              },
+          for (final (index, section) in _menuSections.indexed) ...[
+            if (index > 0) const Divider(height: 24),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: Text(
+                section.title,
+                style: Theme.of(
+                  context,
+                ).textTheme.labelLarge?.copyWith(color: AppColors.textMuted),
+              ),
             ),
+            for (final item in section.items)
+              ListTile(
+                leading: Icon(item.icon, color: AppColors.text),
+                title: Text(item.label),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  onNavigate(item.label);
+                },
+              ),
+          ],
           const Divider(height: 24),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: Text(
+              'Account action',
+              style: Theme.of(
+                context,
+              ).textTheme.labelLarge?.copyWith(color: AppColors.textMuted),
+            ),
+          ),
           ListTile(
             leading: const Icon(Icons.logout, color: AppColors.vacant),
             title: const Text(
@@ -223,14 +248,25 @@ class ProfileMenuSheet extends StatelessWidget {
   }
 }
 
-const _menuItems = <_MenuItem>[
-  _MenuItem('My Profile', Icons.person_outline),
-  _MenuItem('Booking History', Icons.history),
-  _MenuItem('Transactions & Payments', Icons.account_balance_wallet_outlined),
-  _MenuItem('Notifications', Icons.notifications_none),
-  _MenuItem('Help & Support', Icons.help_outline),
-  _MenuItem('Settings', Icons.settings_outlined),
+const _menuSections = <_MenuSection>[
+  _MenuSection('Account', [
+    _MenuItem('My Profile', Icons.person_outline),
+    _MenuItem('Saved PGs', Icons.favorite_border),
+    _MenuItem('Booking History', Icons.history),
+    _MenuItem('Transactions & Payments', Icons.account_balance_wallet_outlined),
+  ]),
+  _MenuSection('Preferences', [
+    _MenuItem('Notifications', Icons.notifications_none),
+    _MenuItem('Settings', Icons.settings_outlined),
+  ]),
 ];
+
+class _MenuSection {
+  const _MenuSection(this.title, this.items);
+
+  final String title;
+  final List<_MenuItem> items;
+}
 
 class _MenuItem {
   const _MenuItem(this.label, this.icon);

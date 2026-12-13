@@ -4,6 +4,7 @@ import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/auth/confirm_logout.dart';
 import 'package:pgpulse/features/tenant/tenant_profile_setup_page.dart';
+import 'package:pgpulse/screens/profile/legal_document_screen.dart';
 
 abstract final class TenantSettingsKeys {
   static const notifications = 'tenant_settings_notifications';
@@ -91,6 +92,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             },
           ),
           const Divider(),
+          Text('Legal', style: Theme.of(context).textTheme.titleLarge),
+          ListTile(
+            leading: const Icon(Icons.description_outlined),
+            title: const Text('Terms & Conditions'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _openLegalDocument(LegalDocument.terms),
+          ),
+          ListTile(
+            leading: const Icon(Icons.privacy_tip_outlined),
+            title: const Text('Privacy Policy'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _openLegalDocument(LegalDocument.privacy),
+          ),
+          const Divider(),
           ListTile(
             leading: const Icon(Icons.logout, color: AppColors.vacant),
             title: const Text(
@@ -100,6 +115,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             onTap: () => confirmAndLogout(context, ref),
           ),
         ],
+      ),
+    );
+  }
+
+  void _openLegalDocument(LegalDocument document) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LegalDocumentScreen(document: document),
       ),
     );
   }
