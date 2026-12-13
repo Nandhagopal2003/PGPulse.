@@ -31,9 +31,13 @@ class AdminProfilePage extends ConsumerWidget {
                 CircleAvatar(
                   radius: 26,
                   backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-                  child: const Icon(
-                    Icons.admin_panel_settings_outlined,
-                    color: AppColors.primary,
+                  child: ClipOval(
+                    child: Image.asset(
+                      'assets/brand/PGPulse_app_icon_512.png',
+                      width: 52,
+                      height: 52,
+                      fit: BoxFit.cover,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),

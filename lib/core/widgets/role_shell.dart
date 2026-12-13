@@ -12,12 +12,14 @@ class RoleShell extends ConsumerStatefulWidget {
     required this.destinations,
     this.selectedIndex,
     this.onSelected,
+    this.appBarActions,
   });
 
   final List<Widget> pages;
   final List<NavigationDestination> destinations;
   final int? selectedIndex;
   final ValueChanged<int>? onSelected;
+  final List<Widget>? appBarActions;
 
   @override
   ConsumerState<RoleShell> createState() => _RoleShellState();
@@ -51,7 +53,7 @@ class _RoleShellState extends ConsumerState<RoleShell> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Image(
-                image: AssetImage('assets/brand/pgpulse_mark.png'),
+                image: AssetImage('assets/brand/PGPulse_app_icon_512.png'),
                 width: 26,
                 height: 26,
               ),
@@ -60,13 +62,15 @@ class _RoleShellState extends ConsumerState<RoleShell> {
             ],
           ),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Log out',
-            onPressed: () => confirmAndLogout(context, ref),
-            icon: const Icon(Icons.logout),
-          ),
-        ],
+        actions:
+            widget.appBarActions ??
+            [
+              IconButton(
+                tooltip: 'Log out',
+                onPressed: () => confirmAndLogout(context, ref),
+                icon: const Icon(Icons.logout),
+              ),
+            ],
       ),
       body: IndexedStack(index: _index, children: widget.pages),
       bottomNavigationBar: NavigationBar(

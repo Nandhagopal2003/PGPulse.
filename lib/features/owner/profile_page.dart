@@ -620,7 +620,7 @@ class _Logo extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
       ),
       child: Image.asset(
-        'assets/brand/pgpulse_mark_white.png',
+        'assets/brand/PGPulse_app_icon_512.png',
         width: 42,
         height: 42,
       ),
@@ -865,11 +865,13 @@ class _AddWardenSheetState extends ConsumerState<_AddWardenSheet> {
       setState(() => _error = 'Select an assigned PG.');
       return;
     }
-    if (ref.read(demoAccountsProvider).any(
-      (account) =>
-          account.phone == phone ||
-          account.email?.trim().toLowerCase() == email,
-    )) {
+    if (ref
+        .read(demoAccountsProvider)
+        .any(
+          (account) =>
+              account.phone == phone ||
+              account.email?.trim().toLowerCase() == email,
+        )) {
       setState(
         () => _error = 'An account already uses that email or mobile number.',
       );
@@ -887,8 +889,8 @@ class _AddWardenSheetState extends ConsumerState<_AddWardenSheet> {
       if (!added) {
         if (mounted) {
           setState(
-            () =>
-                _error = 'An invitation already uses that email or mobile number.',
+            () => _error =
+                'An invitation already uses that email or mobile number.',
           );
         }
         return;

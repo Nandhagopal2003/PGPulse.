@@ -1,9 +1,15 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:pgpulse/app.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
+import 'package:pgpulse/features/auth/app_onboarding_screen.dart';
 import 'package:pgpulse/features/auth/demo_accounts.dart';
+import 'package:pgpulse/features/auth/owner_profile_setup_screen.dart';
+import 'package:pgpulse/features/auth/phone_screen.dart';
+import 'package:pgpulse/features/tenant/tenant_experience.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,7 +21,9 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
-  testWidgets('welcome screen is shown when logged out', (tester) async {
+  testWidgets('three-step onboarding leads to login and signup', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
 
@@ -27,12 +35,49 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('PG Connect'), findsOneWidget);
+    expect(find.byType(AppOnboardingScreen), findsOneWidget);
+    expect(find.text('Find your perfect PG'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Compare before you choose'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Stay connected, always'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Explore PG'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PhoneScreen), findsOneWidget);
+    expect(find.text('Get Started now'), findsOneWidget);
+    expect(find.text('PGPulse'), findsNothing);
     expect(find.text('Try a demo'), findsOneWidget);
+    expect(prefs.getBool(AppOnboardingKeys.complete), isTrue);
+  });
+
+  testWidgets('old onboarding completion does not skip the new flow', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'app_onboarding_complete_v2': true,
+      SessionKeys.phone: '9876543210',
+      SessionKeys.name: 'Existing Tenant',
+      SessionKeys.role: UserRole.tenant.name,
+    });
+    final prefs = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        child: const PgPulseApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AppOnboardingScreen), findsOneWidget);
+    expect(find.text('Find your perfect PG'), findsOneWidget);
   });
 
   test('local account credentials and active session persist', () async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({AppOnboardingKeys.complete: true});
     final prefs = await SharedPreferences.getInstance();
     const password = 'local-demo-pass-123';
     final draft = await DemoAccountDraft.create(
@@ -76,7 +121,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({AppOnboardingKeys.complete: true});
     final prefs = await SharedPreferences.getInstance();
 
     await tester.pumpWidget(
@@ -85,8 +130,6 @@ void main() {
         child: const PgPulseApp(),
       ),
     );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('PG Connect'));
     await tester.pumpAndSettle();
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), 'New Tenant');
@@ -99,8 +142,8 @@ void main() {
     await tester.tap(find.text('Verify'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Client'), findsOneWidget);
-    expect(find.text('Freelancer'), findsOneWidget);
+    expect(find.text('PG User / Tenant'), findsOneWidget);
+    expect(find.text('PG Owner'), findsOneWidget);
     expect(find.text('Warden'), findsNothing);
     expect(find.text('Admin'), findsNothing);
 
@@ -109,12 +152,104 @@ void main() {
     await tester.ensureVisible(find.text('Continue'));
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(find.text('Hello, New Tenant'), findsOneWidget);
+    expect(find.text("Let's set up your profile"), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('tenant-preferred-city')),
+      320,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const ValueKey('tenant-profile-scroll')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter your preferred city.'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('tenant-preferred-city')),
+      'Chennai',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hi, New Tenant'), findsOneWidget);
     expect(prefs.getString(SessionKeys.phone), '9876543210');
     expect(
       prefs.getString(demoAccountsStorageKey),
       contains('new.tenant@example.com'),
     );
+
+    await tester.tap(find.byTooltip('Profile menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign Out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Log out'));
+    await tester.pumpAndSettle();
+    expect(prefs.getString(SessionKeys.phone), isNull);
+
+    await tester.tap(find.text('Log in').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField).at(0),
+      'new.tenant@example.com',
+    );
+    await tester.enterText(find.byType(TextField).at(2), 'demo-pass-123');
+    await tester.tap(find.text('Log in').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hi, New Tenant'), findsOneWidget);
+    expect(find.text("Let's set up your profile"), findsNothing);
+    expect(find.text('PG User / Tenant'), findsNothing);
+  });
+
+  testWidgets('owner sign-up opens profile setup before the owner shell', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({AppOnboardingKeys.complete: true});
+    final prefs = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        child: const PgPulseApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'New Owner');
+    await tester.enterText(fields.at(1), 'new.owner@example.com');
+    await tester.enterText(fields.at(2), '9876543211');
+    await tester.enterText(fields.at(3), 'demo-pass-123');
+    await tester.tap(find.text('Sign up').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '123456');
+    await tester.tap(find.text('Verify'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('role-owner')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OwnerProfileSetupScreen), findsOneWidget);
+    expect(find.text('Set up your owner profile'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('owner-profile-name')))
+          .controller
+          ?.text,
+      'New Owner',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OwnerProfileSetupScreen), findsNothing);
+    expect(prefs.getString(SessionKeys.phone), '9876543211');
+    expect(prefs.getString(SessionKeys.role), 'owner');
   });
 
   test('public demo lookup excludes internal roles', () {
@@ -129,7 +264,7 @@ void main() {
   testWidgets('demo login opens the owner shell and logout returns', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({AppOnboardingKeys.complete: true});
     final prefs = await SharedPreferences.getInstance();
 
     await tester.pumpWidget(
@@ -172,17 +307,27 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Log out'));
     await tester.pumpAndSettle();
 
-    expect(find.text('PG Connect'), findsOneWidget);
+    expect(find.byType(PhoneScreen), findsOneWidget);
     expect(prefs.getString(SessionKeys.phone), isNull);
   });
 
-  testWidgets('existing demo session is restored on app startup', (
+  testWidgets('completed tenant profile opens dashboard directly', (
     tester,
   ) async {
+    const profile = TenantProfile(
+      fullName: 'Arun',
+      preferredCity: 'Chennai',
+      accommodation: 'No preference',
+      occupation: 'Prefer not to say',
+      roomSharing: 'No preference',
+      foodPreference: 'No preference',
+    );
     SharedPreferences.setMockInitialValues({
+      AppOnboardingKeys.complete: true,
       SessionKeys.phone: '9000000002',
       SessionKeys.name: 'Arun',
       SessionKeys.role: 'tenant',
+      TenantExperienceKeys.profile('9000000002'): jsonEncode(profile.toJson()),
     });
     final prefs = await SharedPreferences.getInstance();
 
@@ -194,7 +339,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Hello, Arun'), findsOneWidget);
+    expect(find.text('Hi, Arun'), findsOneWidget);
     expect(prefs.getString(SessionKeys.phone), '9000000002');
     expect(prefs.getString(SessionKeys.name), 'Arun');
     expect(prefs.getString(SessionKeys.role), 'tenant');

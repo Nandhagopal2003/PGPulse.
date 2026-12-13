@@ -43,7 +43,7 @@ class WelcomeScreen extends StatelessWidget {
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(16),
                               child: Image.asset(
-                                'assets/brand/pgpulse_icon.png',
+                                'assets/brand/PGPulse_app_icon_512.png',
                                 fit: BoxFit.cover,
                               ),
                             ),
@@ -59,7 +59,7 @@ class WelcomeScreen extends StatelessWidget {
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: const Text(
-                            'PG Connect',
+                            'PGPulse',
                             style: TextStyle(
                               color: Color(0xFF111111),
                               fontSize: 32,

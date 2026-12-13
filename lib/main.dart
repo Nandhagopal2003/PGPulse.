@@ -10,13 +10,6 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
   final prefs = await SharedPreferences.getInstance();
-  await GoogleFonts.pendingFonts([
-    GoogleFonts.poppins(fontWeight: FontWeight.w600),
-    GoogleFonts.poppins(fontWeight: FontWeight.w700),
-    GoogleFonts.inter(),
-    GoogleFonts.inter(fontWeight: FontWeight.w500),
-    GoogleFonts.inter(fontWeight: FontWeight.w600),
-  ]);
   runApp(
     ProviderScope(
       overrides: [

@@ -7,6 +7,7 @@ import 'package:pgpulse/data/local_data_store.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
+import 'package:pgpulse/features/auth/app_onboarding_screen.dart';
 import 'package:pgpulse/features/auth/demo_accounts.dart';
 import 'package:pgpulse/features/auth/phone_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,7 +22,9 @@ void main() {
   test(
     'invited Warden registration matches email and mobile and persists',
     () async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({
+        AppOnboardingKeys.complete: true,
+      });
       final preferences = await SharedPreferences.getInstance();
       final store = LocalDataStore(preferences);
       final overrides = [
@@ -133,7 +136,9 @@ void main() {
   testWidgets(
     'Warden sign-up without an invitation shows the contact message',
     (tester) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({
+        AppOnboardingKeys.complete: true,
+      });
       final preferences = await SharedPreferences.getInstance();
       await tester.pumpWidget(
         ProviderScope(
@@ -164,7 +169,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({AppOnboardingKeys.complete: true});
     final preferences = await SharedPreferences.getInstance();
 
     await tester.pumpWidget(
@@ -195,8 +200,6 @@ void main() {
     expect(find.text('Pending Registration'), findsOneWidget);
 
     await _logout(tester);
-    await tester.tap(find.text('PG Connect'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Warden? Register with an invitation'));
     await tester.enterText(find.byType(TextField).at(0), 'Raja Kumar');
     await tester.enterText(find.byType(TextField).at(1), 'raja@example.com');
@@ -210,8 +213,6 @@ void main() {
     expect(find.text("Sri Balaji Men's PG"), findsOneWidget);
 
     await _logout(tester);
-    await tester.tap(find.text('PG Connect'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Log in').last);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), 'raja@example.com');

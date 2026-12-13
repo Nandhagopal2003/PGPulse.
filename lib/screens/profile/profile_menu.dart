@@ -1,0 +1,195 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pgpulse/core/theme/app_colors.dart';
+import 'package:pgpulse/features/auth/auth_provider.dart';
+import 'package:pgpulse/features/auth/confirm_logout.dart';
+import 'package:pgpulse/features/tenant/tenant_experience.dart';
+import 'package:pgpulse/screens/profile/placeholder_screen.dart';
+
+class TenantAvatarButton extends ConsumerWidget {
+  const TenantAvatarButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authProvider);
+    final profile = ref.watch(tenantExperienceProvider).profile;
+    final account = ref
+        .watch(demoAccountsProvider)
+        .where((item) => item.phone == user?.phone)
+        .firstOrNull;
+    final name = user?.name ?? 'Tenant';
+    final initial = name.trim().isEmpty
+        ? 'N'
+        : name.trim().substring(0, 1).toUpperCase();
+    final email =
+        profile?.email ??
+        account?.email ??
+        // TODO: Replace this fallback email with backend account data.
+        'nandhagopal3710@gmail.com';
+
+    return IconButton(
+      tooltip: 'Profile menu',
+      padding: EdgeInsets.zero,
+      onPressed: () => _openMenu(context, ref, name, email, initial),
+      icon: Container(
+        width: 38,
+        height: 38,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: AppColors.primary, width: 2),
+        ),
+        child: Text(
+          initial,
+          style: const TextStyle(
+            color: AppColors.primary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openMenu(
+    BuildContext context,
+    WidgetRef ref,
+    String name,
+    String email,
+    String initial,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => ProfileMenuSheet(
+        name: name,
+        email: email,
+        initial: initial,
+        onNavigate: (title) {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ProfilePlaceholderScreen(title: title),
+            ),
+          );
+        },
+        onSignOut: () => confirmAndLogout(context, ref),
+      ),
+    );
+  }
+}
+
+class ProfileMenuSheet extends StatelessWidget {
+  const ProfileMenuSheet({
+    super.key,
+    required this.name,
+    required this.email,
+    required this.initial,
+    required this.onNavigate,
+    required this.onSignOut,
+  });
+
+  final String name;
+  final String email;
+  final String initial;
+  final ValueChanged<String> onNavigate;
+  final VoidCallback onSignOut;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 44,
+            height: 4,
+            decoration: BoxDecoration(
+              color: AppColors.border,
+              borderRadius: BorderRadius.circular(999),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 28,
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  child: Text(
+                    initial,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name, style: Theme.of(context).textTheme.titleLarge),
+                      Text(email, style: Theme.of(context).textTheme.bodySmall),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (final item in _menuItems)
+            ListTile(
+              leading: Icon(item.icon, color: AppColors.text),
+              title: Text(item.label),
+              onTap: () {
+                Navigator.of(context).pop();
+                onNavigate(item.label);
+              },
+            ),
+          const Divider(height: 24),
+          ListTile(
+            leading: const Icon(Icons.logout, color: AppColors.vacant),
+            title: const Text(
+              'Sign Out',
+              style: TextStyle(
+                color: AppColors.vacant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            onTap: () {
+              Navigator.of(context).pop();
+              onSignOut();
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+const _menuItems = <_MenuItem>[
+  _MenuItem('My Profile', Icons.person_outline),
+  _MenuItem('Booking History', Icons.history),
+  _MenuItem('Transactions & Payments', Icons.account_balance_wallet_outlined),
+  _MenuItem('Notifications', Icons.notifications_none),
+  _MenuItem('Help & Support', Icons.help_outline),
+  _MenuItem('Settings', Icons.settings_outlined),
+];
+
+class _MenuItem {
+  const _MenuItem(this.label, this.icon);
+
+  final String label;
+  final IconData icon;
+}

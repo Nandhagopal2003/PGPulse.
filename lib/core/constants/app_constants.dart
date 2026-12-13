@@ -1,5 +1,5 @@
 abstract final class AppConstants {
-  static const appName = 'PG Connect';
+  static const appName = 'PGPulse';
   static const demoOtp = '123456';
   static const ownerPgId = 'pg_balaji';
   static const ownerUpiId = 'ramesh@okicici';

@@ -7,9 +7,9 @@ import 'package:pgpulse/core/widgets/empty_state.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/pg.dart';
 import 'package:pgpulse/data/providers.dart';
-import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/tenant/explore_query.dart';
 import 'package:pgpulse/features/tenant/pg_detail_page.dart';
+import 'package:pgpulse/features/tenant/tenant_tab.dart';
 
 const exploreAreas = ['Ambattur', 'OMR', 'Thoraipakkam', 'Tambaram', 'Guindy'];
 
@@ -32,7 +32,12 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
 
   @override
   Widget build(BuildContext context) {
-    final user = ref.watch(authProvider);
+    ref.listen<String?>(exploreAreaProvider, (previous, next) {
+      if (previous == next) return;
+      setState(() {
+        _query = _query.copyWith(area: next, clearArea: next == null);
+      });
+    });
     final saved = ref.watch(savedPgsProvider);
     final bookings = ref.watch(bookingsProvider);
     final listings = [
@@ -44,15 +49,8 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
         Text(
-          'Hello, ${user?.name ?? 'Tenant'}',
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
-        const SizedBox(height: 4),
-        Text(
           'Find a PG in Chennai',
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
+          style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 16),
         Row(
@@ -71,8 +69,12 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
               ),
             ),
             const SizedBox(width: 8),
-            IconButton.filledTonal(
+            IconButton.filled(
               tooltip: 'Filters',
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.accent,
+                foregroundColor: const Color(0xFF1C1403),
+              ),
               onPressed: _openFilters,
               icon: Icon(
                 Icons.tune,
@@ -101,6 +103,9 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
                   fontWeight: FontWeight.w600,
                 ),
                 onSelected: (_) {
+                  ref
+                      .read(exploreAreaProvider.notifier)
+                      .select(selected ? null : area);
                   setState(() {
                     _query = _query.copyWith(area: area, clearArea: selected);
                   });
@@ -118,7 +123,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
           )
         else
           for (final (index, pg) in listings.indexed) ...[
-            _PgCard(
+            PgCard(
               pg: pg,
               showPgImage: index == 0,
               saved: saved.contains(pg.id),
@@ -368,13 +373,15 @@ class _ChoiceRow<T> extends StatelessWidget {
   }
 }
 
-class _PgCard extends StatelessWidget {
-  const _PgCard({
+class PgCard extends StatelessWidget {
+  const PgCard({
+    super.key,
     required this.pg,
-    required this.showPgImage,
+    this.showPgImage = false,
     required this.saved,
     required this.onSave,
     required this.onOpen,
+    this.compact = false,
   });
 
   final Pg pg;
@@ -382,6 +389,7 @@ class _PgCard extends StatelessWidget {
   final bool saved;
   final VoidCallback onSave;
   final VoidCallback onOpen;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -416,7 +424,7 @@ class _PgCard extends StatelessWidget {
                       if (showPgImage)
                         Center(
                           child: Image.asset(
-                            'assets/brand/pgpulse_mark_white.png',
+                            'assets/brand/PGPulse_app_icon_512.png',
                             width: 72,
                             height: 72,
                             fit: BoxFit.contain,
@@ -434,7 +442,7 @@ class _PgCard extends StatelessWidget {
                               onPressed: onSave,
                               icon: Icon(
                                 saved ? Icons.favorite : Icons.favorite_border,
-                                color: saved ? AppColors.accent : Colors.white,
+                                color: saved ? AppColors.vacant : Colors.white,
                               ),
                             ),
                           ],
@@ -445,7 +453,7 @@ class _PgCard extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(compact ? 12 : 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -464,35 +472,37 @@ class _PgCard extends StatelessWidget {
                         color: AppColors.primary,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      sharing,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    Text(
-                      bedsAvailableLabel(pg.bedsAvailable),
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      pg.distanceLabel,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.star,
-                          size: 16,
-                          color: AppColors.accent,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${pg.rating} (${pg.reviewCount})',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
+                    if (!compact) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        sharing,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      Text(
+                        bedsAvailableLabel(pg.bedsAvailable),
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        pg.distanceLabel,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.star,
+                            size: 16,
+                            color: AppColors.accent,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${pg.rating} (${pg.reviewCount})',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),

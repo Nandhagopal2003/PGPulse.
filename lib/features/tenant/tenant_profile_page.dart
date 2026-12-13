@@ -10,6 +10,9 @@ import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/auth/confirm_logout.dart';
 import 'package:pgpulse/features/auth/role_switcher.dart';
 import 'package:pgpulse/features/tenant/pg_detail_page.dart';
+import 'package:pgpulse/features/tenant/tenant_experience.dart';
+import 'package:pgpulse/features/tenant/tenant_profile_photo.dart';
+import 'package:pgpulse/features/tenant/tenant_profile_setup_page.dart';
 
 class TenantProfilePage extends ConsumerWidget {
   const TenantProfilePage({super.key});
@@ -17,6 +20,8 @@ class TenantProfilePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider);
+    final profile = ref.watch(tenantExperienceProvider).profile;
+    final photo = tenantProfilePhotoImage(profile?.photoPath);
     final savedIds = ref.watch(savedPgsProvider);
     final saved = [
       for (final pg in ref.watch(listingsProvider))
@@ -26,8 +31,23 @@ class TenantProfilePage extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
+        Center(
+          child: CircleAvatar(
+            radius: 42,
+            backgroundColor: AppColors.background,
+            backgroundImage: photo,
+            child: photo == null
+                ? const Icon(
+                    Icons.person_outline_rounded,
+                    color: AppColors.primary,
+                    size: 42,
+                  )
+                : null,
+          ),
+        ),
+        const SizedBox(height: 12),
         Text(
-          user?.name ?? 'Tenant',
+          profile?.fullName ?? user?.name ?? 'Tenant',
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 12),
@@ -39,8 +59,37 @@ class TenantProfilePage extends ConsumerWidget {
               _DetailRow(label: 'Phone', value: formatPhone(user?.phone ?? '')),
               const SizedBox(height: 8),
               _DetailRow(label: 'Role', value: user?.role.label ?? 'Tenant'),
+              if (profile?.email != null) ...[
+                const SizedBox(height: 8),
+                _DetailRow(label: 'Email', value: profile!.email!),
+              ],
+              if (profile?.preferredCity.isNotEmpty == true) ...[
+                const SizedBox(height: 8),
+                _DetailRow(
+                  label: 'Preferred city',
+                  value: profile!.preferredCity,
+                ),
+              ],
             ],
           ),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const TenantProfileSetupPage(),
+              ),
+            );
+          },
+          icon: const Icon(Icons.edit_outlined),
+          label: const Text('Edit profile'),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Profile details are stored on this device only.',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 20),
         Text('Saved PGs', style: Theme.of(context).textTheme.titleLarge),
@@ -62,7 +111,9 @@ class TenantProfilePage extends ConsumerWidget {
                   side: const BorderSide(color: AppColors.border),
                 ),
                 title: Text(pg.name),
-                subtitle: Text('${pg.area} · ${formatInr(pg.priceFrom)} / month'),
+                subtitle: Text(
+                  '${pg.area} · ${formatInr(pg.priceFrom)} / month',
+                ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
                   Navigator.of(context).push(

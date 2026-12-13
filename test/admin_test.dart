@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:pgpulse/app.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
+import 'package:pgpulse/features/auth/app_onboarding_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -48,6 +49,8 @@ void main() {
 
     await _logout(tester);
     await _loginAs(tester, 'Arun');
+    await tester.tap(find.text('Explore').last);
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Malar');
     await tester.pumpAndSettle();
     expect(find.text('Malar Residency'), findsOneWidget);
@@ -88,7 +91,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Malar Residency'), 300);
     expect(find.text('Rejected'), findsOneWidget);
-    expect(find.text('Reason: Please upload a valid owner ID.'), findsOneWidget);
+    expect(
+      find.text('Reason: Please upload a valid owner ID.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('all roles can navigate at 360dp, log out and sign in again', (
@@ -107,7 +113,7 @@ void main() {
 
     const accounts = {
       'Ramesh': ['Beds', 'Rent & EB', 'Tenants', 'Profile'],
-      'Arun': ['Explore', 'Bookings', 'My Stay', 'Profile'],
+      'Arun': ['Home', 'Explore', 'My Stay', 'Saved'],
       'Kumar': ['Today', 'Complaints', 'Rooms', 'Profile'],
       'Nandha': ['Queue', 'PGs', 'Revenue', 'Profile'],
     };
@@ -137,7 +143,7 @@ Future<void> _setPhoneSize(WidgetTester tester) async {
 }
 
 Future<SharedPreferences> _emptyPreferences() async {
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues({AppOnboardingKeys.complete: true});
   return SharedPreferences.getInstance();
 }
 
@@ -153,8 +159,16 @@ Future<void> _loginAs(WidgetTester tester, String name) async {
 }
 
 Future<void> _logout(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Log out').first);
-  await tester.pumpAndSettle();
+  final profileMenu = find.byTooltip('Profile menu');
+  if (profileMenu.evaluate().isNotEmpty) {
+    await tester.tap(profileMenu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign Out'));
+    await tester.pumpAndSettle();
+  } else {
+    await tester.tap(find.byTooltip('Log out').first);
+    await tester.pumpAndSettle();
+  }
   await tester.tap(find.widgetWithText(TextButton, 'Log out'));
   await tester.pumpAndSettle();
 }

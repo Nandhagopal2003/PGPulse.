@@ -29,6 +29,18 @@ class WardenProfilePage extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
         const LimitedAccessNote(),
+        const SizedBox(height: 12),
+        Center(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Image.asset(
+              'assets/brand/PGPulse_app_icon_512.png',
+              width: 72,
+              height: 72,
+              fit: BoxFit.contain,
+            ),
+          ),
+        ),
         const SizedBox(height: 16),
         Text(
           user?.name ?? 'Warden',

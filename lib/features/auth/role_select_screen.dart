@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
+import 'package:pgpulse/features/auth/auth_flow.dart';
 import 'package:pgpulse/features/auth/auth_scaffold.dart';
 import 'package:pgpulse/features/auth/demo_accounts.dart';
 
@@ -27,6 +28,15 @@ class _RoleSelectScreenState extends ConsumerState<RoleSelectScreen> {
       _busy = true;
       _error = null;
     });
+    if (role == UserRole.owner && widget.signup != null) {
+      if (mounted) {
+        await Navigator.of(
+          context,
+        ).pushNamed(AuthRoutes.ownerProfile, arguments: widget.signup);
+      }
+      if (mounted) setState(() => _busy = false);
+      return;
+    }
     final account =
         widget.signup?.toAccount(role) ??
         DemoAccount(phone: widget.phone, name: role.label, role: role);

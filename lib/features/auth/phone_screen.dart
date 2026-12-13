@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -82,16 +83,17 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
         return;
       }
       if (_wardenSignup &&
-          !ref.read(staffProvider).any(
-            (member) =>
-                member.email?.trim().toLowerCase() == email &&
-                member.phone == phone &&
-                member.active &&
-                !member.registered,
-          )) {
+          !ref
+              .read(staffProvider)
+              .any(
+                (member) =>
+                    member.email?.trim().toLowerCase() == email &&
+                    member.phone == phone &&
+                    member.active &&
+                    !member.registered,
+              )) {
         setState(
-          () => _error =
-              'No Warden invitation found. Contact your PG owner.',
+          () => _error = 'No Warden invitation found. Contact your PG owner.',
         );
         return;
       }
@@ -143,8 +145,17 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
       backgroundColor: const Color(0xFFFDFDFD),
       appBar: AppBar(
         backgroundColor: const Color(0xFFFDFDFD),
-        leading: const BackButton(),
+        leading: Navigator.of(context).canPop() ? const BackButton() : null,
         leadingWidth: 56,
+        actions: kDebugMode
+            ? [
+                TextButton(
+                  onPressed: () =>
+                      Navigator.of(context).pushNamed(AuthRoutes.demo),
+                  child: const Text('Try a demo'),
+                ),
+              ]
+            : null,
       ),
       body: SafeArea(
         child: ListView(
@@ -154,7 +165,7 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(9),
                 child: Image.asset(
-                  'assets/brand/pgpulse_mark.png',
+                  'assets/brand/PGPulse_app_icon_512.png',
                   width: 42,
                   height: 42,
                   fit: BoxFit.cover,

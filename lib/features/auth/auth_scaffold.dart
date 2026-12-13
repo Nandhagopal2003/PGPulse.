@@ -29,7 +29,7 @@ class AuthScaffold extends StatelessWidget {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(9),
                 child: Image.asset(
-                  'assets/brand/pgpulse_mark.png',
+                  'assets/brand/PGPulse_app_icon_512.png',
                   width: 42,
                   height: 42,
                   fit: BoxFit.cover,
@@ -41,18 +41,18 @@ class AuthScaffold extends StatelessWidget {
               title,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    color: const Color(0xFF111111),
-                    fontSize: 22,
-                  ),
+                color: const Color(0xFF111111),
+                fontSize: 22,
+              ),
             ),
             const SizedBox(height: 6),
             Text(
               subtitle,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: const Color(0xFF9A9A9A),
-                    fontSize: 11,
-                  ),
+                color: const Color(0xFF9A9A9A),
+                fontSize: 11,
+              ),
             ),
             const SizedBox(height: 22),
             child,
