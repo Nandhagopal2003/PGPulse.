@@ -7,6 +7,7 @@ class Pg {
     required this.area,
     required this.address,
     required this.ownerName,
+    this.ownerId = '9000000001',
     this.ownerPhone,
     required this.floors,
     required this.totalBeds,
@@ -27,6 +28,7 @@ class Pg {
   final String area;
   final String address;
   final String ownerName;
+  final String ownerId;
   final String? ownerPhone;
   final int floors;
   final int totalBeds;
@@ -47,6 +49,7 @@ class Pg {
     'area': area,
     'address': address,
     'ownerName': ownerName,
+    'ownerId': ownerId,
     'ownerPhone': ownerPhone,
     'floors': floors,
     'totalBeds': totalBeds,
@@ -70,6 +73,7 @@ class Pg {
       area: json['area'] as String,
       address: json['address'] as String,
       ownerName: json['ownerName'] as String,
+      ownerId: json['ownerId'] as String? ?? '9000000001',
       ownerPhone: json['ownerPhone'] as String?,
       floors: json['floors'] as int,
       totalBeds: json['totalBeds'] as int,
@@ -94,6 +98,7 @@ class Pg {
     String? area,
     String? address,
     String? ownerName,
+    String? ownerId,
     String? ownerPhone,
     int? floors,
     int? bedsAvailable,
@@ -114,6 +119,7 @@ class Pg {
       area: area ?? this.area,
       address: address ?? this.address,
       ownerName: ownerName ?? this.ownerName,
+      ownerId: ownerId ?? this.ownerId,
       ownerPhone: ownerPhone ?? this.ownerPhone,
       floors: floors ?? this.floors,
       totalBeds: totalBeds ?? this.totalBeds,

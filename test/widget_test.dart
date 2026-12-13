@@ -244,10 +244,23 @@ void main() {
           ?.text,
       'New Owner',
     );
-    await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+    await tester.enterText(
+      find.byKey(const ValueKey('owner-business-name')),
+      'New Owner PG',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('owner-address')),
+      'Porur, Chennai',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('owner-verification-details')),
+      'Demo property ownership details',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Submit application'));
     await tester.pumpAndSettle();
 
     expect(find.byType(OwnerProfileSetupScreen), findsNothing);
+    expect(find.text('Application pending approval'), findsOneWidget);
     expect(prefs.getString(SessionKeys.phone), '9876543211');
     expect(prefs.getString(SessionKeys.role), 'owner');
   });

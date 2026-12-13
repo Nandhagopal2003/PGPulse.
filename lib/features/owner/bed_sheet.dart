@@ -10,6 +10,7 @@ import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/room.dart';
 import 'package:pgpulse/data/models/tenant.dart';
 import 'package:pgpulse/data/providers.dart';
+import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -180,7 +181,7 @@ class _BedSheetState extends ConsumerState<BedSheet> {
 
   void _showQr(Bed bed, Room room) {
     final pgName = ref
-        .read(ownerPgsProvider)
+        .read(currentOwnerPgsProvider)
         .where((pg) => pg.id == room.pgId)
         .firstOrNull
         ?.name;

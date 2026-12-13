@@ -10,6 +10,7 @@ import 'package:pgpulse/core/widgets/empty_state.dart';
 import 'package:pgpulse/core/widgets/primary_button.dart';
 import 'package:pgpulse/data/mock_data.dart';
 import 'package:pgpulse/data/models/staff_member.dart';
+import 'package:pgpulse/data/models/warden_invitation.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/pg.dart';
 import 'package:pgpulse/data/local_data_store.dart';
@@ -33,10 +34,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider);
-    final pg = ref.watch(ownerPgProvider);
-    final pgs = ref.watch(ownerPgsProvider);
+    final pg = ref.watch(currentOwnerPgProvider);
+    final pgs = ref.watch(currentOwnerPgsProvider);
     final plan = ref.watch(planProvider);
     final staff = ref.watch(staffProvider);
+    final invitations = ref.watch(wardenInvitationsProvider);
     final activeRoomIds = ref
         .watch(roomsProvider)
         .where((room) => room.pgId == pg.id)
@@ -210,6 +212,14 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           for (final member in staff) ...[
             _StaffTile(
               member: member,
+              invitationStatus: invitations
+                  .where(
+                    (item) =>
+                        item.phone == member.phone &&
+                        item.email == member.email,
+                  )
+                  .firstOrNull
+                  ?.effectiveStatus,
               building:
                   pgs
                       .where((building) => building.id == member.pgId)
@@ -389,6 +399,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             address: '',
             ownerName: owner,
             ownerPhone: ownerPhone,
+            ownerId: ownerPhone,
             floors: 1,
             totalBeds: 0,
             bedsAvailable: 0,
@@ -712,6 +723,7 @@ class _Feature extends StatelessWidget {
 class _StaffTile extends StatelessWidget {
   const _StaffTile({
     required this.member,
+    required this.invitationStatus,
     required this.building,
     required this.onEdit,
     required this.onDeactivate,
@@ -719,6 +731,7 @@ class _StaffTile extends StatelessWidget {
   });
 
   final StaffMember member;
+  final WardenInvitationStatus? invitationStatus;
   final String building;
   final VoidCallback onEdit;
   final VoidCallback onDeactivate;
@@ -754,9 +767,18 @@ class _StaffTile extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 Text(
-                  member.registered ? 'Registered' : 'Pending Registration',
+                  switch (invitationStatus) {
+                    WardenInvitationStatus.accepted => 'Registered',
+                    WardenInvitationStatus.expired => 'Expired',
+                    _ =>
+                      member.registered ? 'Registered' : 'Pending Registration',
+                  },
                   style: TextStyle(
-                    color: member.registered ? AppColors.paid : AppColors.due,
+                    color: invitationStatus == WardenInvitationStatus.expired
+                        ? AppColors.vacant
+                        : member.registered
+                        ? AppColors.paid
+                        : AppColors.due,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -832,7 +854,7 @@ class _AddWardenSheetState extends ConsumerState<_AddWardenSheet> {
   @override
   void initState() {
     super.initState();
-    _pgId = ref.read(ownerPgProvider).id;
+    _pgId = ref.read(currentOwnerPgProvider).id;
   }
 
   @override
@@ -848,7 +870,7 @@ class _AddWardenSheetState extends ConsumerState<_AddWardenSheet> {
     final phone = _phone.text.trim();
     final email = _email.text.trim().toLowerCase();
     final pg = ref
-        .read(ownerPgsProvider)
+        .read(currentOwnerPgsProvider)
         .where((item) => item.id == _pgId)
         .firstOrNull;
     if (name.length < 2) {
@@ -913,7 +935,7 @@ class _AddWardenSheetState extends ConsumerState<_AddWardenSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final pgs = ref.watch(ownerPgsProvider);
+    final pgs = ref.watch(currentOwnerPgsProvider);
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: ListView(
@@ -1005,7 +1027,7 @@ class _EditWardenDialogState extends ConsumerState<_EditWardenDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final pgs = ref.watch(ownerPgsProvider);
+    final pgs = ref.watch(currentOwnerPgsProvider);
     if (!pgs.any((pg) => pg.id == _pgId)) {
       _pgId = pgs.first.id;
     }

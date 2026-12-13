@@ -20,7 +20,7 @@ class ComplaintsPage extends ConsumerWidget {
     final complaints = complaintsForRole(
       complaints: ref.watch(complaintsProvider),
       role: user?.role,
-      ownerPgIds: ref.watch(ownerPgsProvider).map((pg) => pg.id).toSet(),
+      ownerPgIds: ref.watch(currentOwnerPgsProvider).map((pg) => pg.id).toSet(),
     )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     return Scaffold(

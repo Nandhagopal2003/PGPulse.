@@ -28,6 +28,9 @@ abstract final class LocalDataKeys {
   static const visitorLogs = 'pgpulse.data.v1.visitor_logs';
   static const ebReadings = 'pgpulse.data.v1.eb_readings';
   static const roomTasks = 'pgpulse.data.v1.room_tasks';
+  static const ownerApplications = 'pgpulse.data.v1.owner_applications';
+  static const wardenInvitations = 'pgpulse.data.v1.warden_invitations';
+  static const wardenAssignments = 'pgpulse.data.v1.warden_assignments';
   static const all = [
     beds,
     rooms,
@@ -47,6 +50,9 @@ abstract final class LocalDataKeys {
     visitorLogs,
     ebReadings,
     roomTasks,
+    ownerApplications,
+    wardenInvitations,
+    wardenAssignments,
   ];
 }
 

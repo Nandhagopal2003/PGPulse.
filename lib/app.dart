@@ -5,10 +5,12 @@ import 'package:pgpulse/core/constants/app_constants.dart';
 import 'package:pgpulse/core/theme/app_theme.dart';
 import 'package:pgpulse/data/models/app_user.dart';
 import 'package:pgpulse/data/models/enums.dart';
+import 'package:pgpulse/data/models/owner_application.dart';
 import 'package:pgpulse/features/admin/admin_shell.dart';
 import 'package:pgpulse/features/auth/auth_flow.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/auth/app_onboarding_screen.dart';
+import 'package:pgpulse/features/auth/owner_pending_approval_screen.dart';
 import 'package:pgpulse/features/owner/owner_shell.dart';
 import 'package:pgpulse/screens/pgpulse_splash_screen.dart';
 import 'package:pgpulse/features/tenant/tenant_shell.dart';
@@ -98,19 +100,22 @@ class _PgPulseAppState extends ConsumerState<PgPulseApp> {
   }
 }
 
-class HomeForRole extends StatelessWidget {
+class HomeForRole extends ConsumerWidget {
   const HomeForRole({super.key, required this.role});
 
   final UserRole role;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (role == UserRole.admin && !kDebugMode) {
       return const _PrivateAdminNotice();
     }
 
     return switch (role) {
-      UserRole.owner => const OwnerShell(),
+      UserRole.owner => switch (ref.watch(ownerApplicationStatusProvider)) {
+        OwnerApplicationStatus.approved => const OwnerShell(),
+        _ => const OwnerPendingApprovalScreen(),
+      },
       UserRole.tenant => const TenantExperienceGate(),
       UserRole.warden => const WardenShell(),
       UserRole.admin => const AdminShell(),

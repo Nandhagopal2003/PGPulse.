@@ -33,7 +33,7 @@ class _BedsPageState extends ConsumerState<BedsPage> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider);
-    final pg = ref.watch(ownerPgProvider);
+    final pg = ref.watch(currentOwnerPgProvider);
     final allRooms = ref
         .watch(roomsProvider)
         .where((room) => room.pgId == pg.id)

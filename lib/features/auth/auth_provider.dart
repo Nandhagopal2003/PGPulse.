@@ -4,6 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/data/models/app_user.dart';
 import 'package:pgpulse/data/models/enums.dart';
+import 'package:pgpulse/data/mock_data.dart';
+import 'package:pgpulse/data/models/owner_application.dart';
+import 'package:pgpulse/data/models/pg.dart';
+import 'package:pgpulse/data/models/warden_invitation.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/demo_accounts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,6 +24,47 @@ abstract final class SessionKeys {
 }
 
 final authProvider = NotifierProvider<AuthNotifier, AppUser?>(AuthNotifier.new);
+final currentOwnerPgsProvider = Provider<List<Pg>>((ref) {
+  final user = ref.read(authProvider);
+  if (user?.role != UserRole.owner) {
+    return const [];
+  }
+  return ref
+      .watch(ownerPgsProvider)
+      .where((pg) => pg.ownerId == user!.phone)
+      .toList();
+});
+final currentOwnerPgProvider = Provider<Pg>((ref) {
+  final pgs = ref.watch(currentOwnerPgsProvider);
+  final selectedId = ref.watch(selectedOwnerPgIdProvider);
+  final selected =
+      pgs.where((pg) => pg.id == selectedId).firstOrNull ?? pgs.firstOrNull;
+  final resolved = selected ?? MockData.ownerPg;
+  final roomIds = ref
+      .watch(roomsProvider)
+      .where((room) => room.pgId == resolved.id)
+      .map((room) => room.id)
+      .toSet();
+  final beds = ref
+      .watch(ownerBedsProvider)
+      .where((bed) => roomIds.contains(bed.roomId))
+      .toList();
+  return resolved.copyWith(
+    bedsAvailable: beds.where((bed) => bed.status == BedStatus.vacant).length,
+    totalBeds: beds.length,
+  );
+});
+final ownerApplicationStatusProvider = Provider<OwnerApplicationStatus?>((ref) {
+  final user = ref.watch(authProvider);
+  if (user?.role != UserRole.owner) {
+    return null;
+  }
+  return ref
+      .watch(ownerApplicationsProvider)
+      .where((item) => item.ownerId == user!.phone)
+      .firstOrNull
+      ?.status;
+});
 final demoAccountsProvider =
     NotifierProvider<DemoAccountsNotifier, List<DemoAccount>>(
       DemoAccountsNotifier.new,
@@ -74,6 +119,7 @@ class DemoAccountsNotifier extends Notifier<List<DemoAccount>> {
     if (account == null) {
       return;
     }
+
     if (account.role != UserRole.warden) {
       throw StateError('Only a Warden account can be removed here.');
     }
@@ -86,6 +132,24 @@ class DemoAccountsNotifier extends Notifier<List<DemoAccount>> {
         );
     if (!saved) {
       throw StateError('Could not remove the local Warden account.');
+    }
+    state = next;
+  }
+
+  Future<void> removeAccount(String phone, UserRole role) async {
+    final account = state.where((item) => item.phone == phone).firstOrNull;
+    if (account == null || account.role != role) {
+      return;
+    }
+    final next = state.where((item) => item.phone != phone).toList();
+    final saved = await ref
+        .read(sharedPreferencesProvider)
+        .setString(
+          demoAccountsStorageKey,
+          jsonEncode(next.map((item) => item.toJson()).toList()),
+        );
+    if (!saved) {
+      throw StateError('Could not remove the local demo account.');
     }
     state = next;
   }
@@ -143,15 +207,7 @@ class AuthNotifier extends Notifier<AppUser?> {
     for (final role in UserRole.values) {
       if (role.name == roleName) {
         if (role == UserRole.warden &&
-            !ref
-                .read(staffProvider)
-                .any(
-                  (member) =>
-                      member.phone == phone &&
-                      member.active &&
-                      member.registered &&
-                      (invitationId == null || member.id == invitationId),
-                )) {
+            !_wardenAssignmentExists(phone, invitationId)) {
           return null;
         }
         return AppUser(
@@ -167,16 +223,7 @@ class AuthNotifier extends Notifier<AppUser?> {
 
   Future<void> login(AppUser user) async {
     if (user.role == UserRole.warden &&
-        !ref
-            .read(staffProvider)
-            .any(
-              (member) =>
-                  member.phone == user.phone &&
-                  member.active &&
-                  member.registered &&
-                  (user.wardenInvitationId == null ||
-                      member.id == user.wardenInvitationId),
-            )) {
+        !_wardenAssignmentExists(user.phone, user.wardenInvitationId)) {
       throw StateError('This Warden account is inactive or unassigned.');
     }
     final prefs = ref.read(sharedPreferencesProvider);
@@ -192,6 +239,8 @@ class AuthNotifier extends Notifier<AppUser?> {
     if (!phoneSaved || !nameSaved || !roleSaved || !invitationSaved) {
       throw StateError('Could not save the local demo session.');
     }
+    ref.invalidate(currentOwnerPgsProvider);
+    ref.invalidate(currentOwnerPgProvider);
     state = user;
   }
 
@@ -204,16 +253,10 @@ class AuthNotifier extends Notifier<AppUser?> {
       if (account.email?.toLowerCase() == normalizedEmail &&
           await account.verifyPassword(password)) {
         if (account.role == UserRole.warden &&
-            !ref
-                .read(staffProvider)
-                .any(
-                  (member) =>
-                      member.phone == account.phone &&
-                      member.active &&
-                      member.registered &&
-                      (account.wardenInvitationId == null ||
-                          member.id == account.wardenInvitationId),
-                )) {
+            !_wardenAssignmentExists(
+              account.phone,
+              account.wardenInvitationId,
+            )) {
           return false;
         }
         await login(account.toAppUser());
@@ -228,7 +271,7 @@ class AuthNotifier extends Notifier<AppUser?> {
       throw StateError('Warden registration must use an owner invitation.');
     }
     final email = draft.email.trim().toLowerCase();
-    final invitation = ref
+    final staffInvitation = ref
         .read(staffProvider)
         .where(
           (member) =>
@@ -238,19 +281,47 @@ class AuthNotifier extends Notifier<AppUser?> {
               !member.registered,
         )
         .firstOrNull;
-    if (invitation == null) {
+    if (staffInvitation == null) {
       throw StateError('No Warden invitation found. Contact your PG owner.');
     }
 
     final account = draft.toAccount(
       UserRole.warden,
-      wardenInvitationId: invitation.id,
+      wardenInvitationId: staffInvitation.id,
     );
     await ref.read(demoAccountsProvider.notifier).add(account);
     final registered = ref
         .read(staffProvider.notifier)
-        .registerInvitation(invitation.id, draft.name);
+        .registerInvitation(staffInvitation.id, draft.name);
     if (!registered) {
+      await ref.read(demoAccountsProvider.notifier).removeWarden(draft.phone);
+      throw StateError('No Warden invitation found. Contact your PG owner.');
+    }
+    final localInvitation = ref
+        .read(wardenInvitationsProvider)
+        .where(
+          (item) =>
+              item.email == email &&
+              item.phone == draft.phone &&
+              item.effectiveStatus == WardenInvitationStatus.pending,
+        )
+        .firstOrNull;
+    if (localInvitation == null) {
+      await ref.read(demoAccountsProvider.notifier).removeWarden(draft.phone);
+      throw StateError('No Warden invitation found. Contact your PG owner.');
+    }
+    ref.read(wardenInvitationsProvider.notifier).accept(localInvitation.id);
+    final acceptedInvitation = ref
+        .read(wardenInvitationsProvider)
+        .where((item) => item.id == localInvitation.id)
+        .firstOrNull;
+    if (acceptedInvitation == null ||
+        !ref
+            .read(wardenAssignmentsProvider.notifier)
+            .assign(
+              acceptedInvitation,
+              wardenInvitationId: staffInvitation.id,
+            )) {
       await ref.read(demoAccountsProvider.notifier).removeWarden(draft.phone);
       throw StateError('No Warden invitation found. Contact your PG owner.');
     }
@@ -260,6 +331,30 @@ class AuthNotifier extends Notifier<AppUser?> {
   Future<void> logout() async {
     final prefs = ref.read(sharedPreferencesProvider);
     await clearPersistedDemoSession(prefs);
+    ref.invalidate(currentOwnerPgsProvider);
+    ref.invalidate(currentOwnerPgProvider);
     state = null;
+  }
+
+  bool _wardenAssignmentExists(String phone, String? invitationId) {
+    final assignments = ref.read(wardenAssignmentsProvider);
+    if (assignments.any(
+      (assignment) =>
+          assignment.phone == phone &&
+          assignment.active &&
+          (invitationId == null ||
+              assignment.wardenInvitationId == invitationId),
+    )) {
+      return true;
+    }
+    return ref
+        .read(staffProvider)
+        .any(
+          (member) =>
+              member.phone == phone &&
+              member.active &&
+              member.registered &&
+              (invitationId == null || member.id == invitationId),
+        );
   }
 }

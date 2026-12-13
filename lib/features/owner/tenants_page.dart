@@ -11,6 +11,7 @@ import 'package:pgpulse/data/models/leave_request.dart';
 import 'package:pgpulse/data/models/room.dart';
 import 'package:pgpulse/data/models/tenant.dart';
 import 'package:pgpulse/data/providers.dart';
+import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/owner/complaints_page.dart';
 import 'package:pgpulse/features/owner/tenant_detail_page.dart';
 
@@ -45,7 +46,7 @@ class _TenantsPageState extends ConsumerState<TenantsPage> {
   @override
   Widget build(BuildContext context) {
     final query = _search.text.trim().toLowerCase();
-    final pg = ref.watch(ownerPgProvider);
+    final pg = ref.watch(currentOwnerPgProvider);
     final roomsForPg = [
       for (final room in ref.watch(roomsProvider))
         if (room.pgId == pg.id) room,

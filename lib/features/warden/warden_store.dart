@@ -12,6 +12,26 @@ StaffMember? currentWardenAssignment(WidgetRef ref) {
   if (user == null || user.role != UserRole.warden) {
     return null;
   }
+  final assignment = ref
+      .read(wardenAssignmentsProvider)
+      .where(
+        (item) =>
+            item.phone == user.phone &&
+            item.active &&
+            (user.wardenInvitationId == null ||
+                item.wardenInvitationId == user.wardenInvitationId),
+      )
+      .firstOrNull;
+  if (assignment != null) {
+    return StaffMember(
+      id: assignment.wardenInvitationId,
+      name: assignment.name,
+      phone: assignment.phone,
+      building: '',
+      pgId: assignment.pgId,
+      registered: true,
+    );
+  }
   return ref
       .read(staffProvider)
       .where(

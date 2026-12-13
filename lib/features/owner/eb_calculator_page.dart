@@ -10,6 +10,7 @@ import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/room.dart';
 import 'package:pgpulse/data/models/tenant.dart';
 import 'package:pgpulse/data/providers.dart';
+import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/owner/eb_split.dart';
 import 'package:pgpulse/features/warden/warden_models.dart';
 import 'package:pgpulse/features/warden/warden_store.dart';
@@ -191,7 +192,7 @@ class _EbCalculatorPageState extends ConsumerState<EbCalculatorPage> {
   }
 
   List<Widget> _wardenReadings() {
-    final pgId = ref.watch(ownerPgProvider).id;
+    final pgId = ref.watch(currentOwnerPgProvider).id;
     final readings = ref
         .watch(ebReadingsProvider)
         .where((reading) => reading.pgId == pgId)
@@ -241,7 +242,7 @@ class _EbCalculatorPageState extends ConsumerState<EbCalculatorPage> {
 
   List<Room> _occupiedRooms() {
     final beds = ref.watch(ownerBedsProvider);
-    final pgId = ref.watch(ownerPgProvider).id;
+    final pgId = ref.watch(currentOwnerPgProvider).id;
     return [
       for (final room in ref.watch(roomsProvider))
         if (room.pgId == pgId &&

@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pgpulse/core/constants/app_constants.dart';
 import 'package:pgpulse/data/mock_data.dart';
 import 'package:pgpulse/data/local_data_store.dart';
 import 'package:pgpulse/data/models/bed.dart';
 import 'package:pgpulse/data/models/booking.dart';
 import 'package:pgpulse/data/models/complaint.dart';
 import 'package:pgpulse/data/models/enums.dart';
+import 'package:pgpulse/data/models/owner_application.dart';
 import 'package:pgpulse/data/models/leave_request.dart';
 import 'package:pgpulse/data/models/pay_later_request.dart';
 import 'package:pgpulse/data/models/pg.dart';
@@ -14,6 +16,8 @@ import 'package:pgpulse/data/models/rent_row.dart';
 import 'package:pgpulse/data/models/room.dart';
 import 'package:pgpulse/data/models/staff_member.dart';
 import 'package:pgpulse/data/models/tenant.dart';
+import 'package:pgpulse/data/models/warden_assignment.dart';
+import 'package:pgpulse/data/models/warden_invitation.dart';
 
 final ownerBedsProvider = NotifierProvider<OwnerBedsNotifier, List<Bed>>(
   OwnerBedsNotifier.new,
@@ -205,7 +209,9 @@ class OwnerPgsNotifier extends PersistedListNotifier<Pg> {
     )) {
       return false;
     }
-    if (ref.read(planProvider) == PgPlan.free && state.isNotEmpty) {
+
+    if (ref.read(planProvider) == PgPlan.free &&
+        state.any((item) => item.ownerId == pg.ownerId)) {
       return false;
     }
     state = [...state, pg];
@@ -262,6 +268,298 @@ class OwnerPgsNotifier extends PersistedListNotifier<Pg> {
     state = next;
     persist();
     ref.read(pgListingsProvider.notifier).remove(id);
+    return true;
+  }
+}
+
+final ownerApplicationsProvider =
+    NotifierProvider<OwnerApplicationsNotifier, List<OwnerApplication>>(
+      OwnerApplicationsNotifier.new,
+    );
+
+class OwnerApplicationsNotifier
+    extends PersistedListNotifier<OwnerApplication> {
+  @override
+  String get storageKey => LocalDataKeys.ownerApplications;
+
+  @override
+  List<OwnerApplication> get defaultValues => [
+    OwnerApplication(
+      id: 'owner_application_seed',
+      ownerId: '9000000001',
+      ownerName: 'Ramesh',
+      mobile: '9000000001',
+      email: 'ramesh@example.com',
+      businessName: "Sri Balaji Men's PG",
+      address: 'Ambattur, Chennai',
+      buildingCount: 1,
+      verificationDetails: 'Seeded demo owner account',
+      photoPaths: const [],
+      documentPaths: const [],
+      status: OwnerApplicationStatus.approved,
+      submittedAt: DateTime(2026, 1, 1),
+      reviewedAt: DateTime(2026, 1, 2),
+      history: [
+        OwnerApplicationHistory(
+          status: OwnerApplicationStatus.pending,
+          at: DateTime(2026, 1, 1),
+        ),
+        OwnerApplicationHistory(
+          status: OwnerApplicationStatus.approved,
+          at: DateTime(2026, 1, 2),
+        ),
+      ],
+    ),
+    OwnerApplication(
+      id: 'owner_application_demo_pending',
+      ownerId: '9000000011',
+      ownerName: 'Meenakshi',
+      mobile: '9000000011',
+      email: 'meenakshi@example.com',
+      businessName: 'Malar Residency',
+      address: 'Porur, Chennai',
+      buildingCount: 1,
+      verificationDetails: 'Demo property ownership and business details',
+      photoPaths: const [],
+      documentPaths: const [],
+      status: OwnerApplicationStatus.pending,
+      submittedAt: DateTime(2026, 12, 1),
+      history: [
+        OwnerApplicationHistory(
+          status: OwnerApplicationStatus.pending,
+          at: DateTime(2026, 12, 1),
+        ),
+      ],
+    ),
+    OwnerApplication(
+      id: 'owner_application_demo_rejected',
+      ownerId: '9000000012',
+      ownerName: 'Kavitha',
+      mobile: '9000000012',
+      email: 'kavitha@example.com',
+      businessName: 'Green Valley PG',
+      address: 'Tambaram, Chennai',
+      buildingCount: 2,
+      verificationDetails: 'Submitted verification details',
+      photoPaths: const [],
+      documentPaths: const [],
+      status: OwnerApplicationStatus.rejected,
+      submittedAt: DateTime(2026, 11, 20),
+      reviewedAt: DateTime(2026, 11, 21),
+      reviewNote: 'Please upload a clearer property ownership document.',
+      history: [
+        OwnerApplicationHistory(
+          status: OwnerApplicationStatus.pending,
+          at: DateTime(2026, 11, 20),
+        ),
+        OwnerApplicationHistory(
+          status: OwnerApplicationStatus.rejected,
+          at: DateTime(2026, 11, 21),
+          note: 'Please upload a clearer property ownership document.',
+        ),
+      ],
+    ),
+  ];
+
+  @override
+  OwnerApplication decodeValue(Object? value) =>
+      OwnerApplication.fromJson(value);
+
+  @override
+  Map<String, Object?> encodeValue(OwnerApplication value) => value.toJson();
+
+  bool submit(OwnerApplication application) {
+    if (state.any((item) => item.ownerId == application.ownerId)) {
+      return false;
+    }
+    state = [...state, application];
+    persist();
+    return true;
+  }
+
+  bool review(String id, OwnerApplicationStatus status, {String? note}) {
+    if (status == OwnerApplicationStatus.pending) {
+      return false;
+    }
+    final index = state.indexWhere((item) => item.id == id);
+    if (index < 0) {
+      return false;
+    }
+    final now = DateTime.now();
+    final current = state[index];
+    final next = current.copyWith(
+      status: status,
+      reviewedAt: now,
+      reviewNote: note,
+      clearReviewNote: note == null,
+      history: [
+        ...current.history,
+        OwnerApplicationHistory(status: status, at: now, note: note),
+      ],
+    );
+    state = [
+      for (final item in state)
+        if (item.id == id) next else item,
+    ];
+    persist();
+    if (status == OwnerApplicationStatus.approved &&
+        !ref
+            .read(ownerPgsProvider)
+            .any((pg) => pg.ownerId == current.ownerId)) {
+      ref
+          .read(ownerPgsProvider.notifier)
+          .add(
+            Pg(
+              id: 'pg_owner_${current.ownerId}',
+              name: current.businessName,
+              area: current.address.split(',').first.trim(),
+              address: current.address,
+              ownerName: current.ownerName,
+              ownerId: current.ownerId,
+              ownerPhone: current.mobile,
+              floors: 1,
+              totalBeds: 0,
+              bedsAvailable: 0,
+              priceFrom: 0,
+              sharing: const [],
+              ac: false,
+              food: false,
+              gender: PgGender.men,
+              distanceLabel: '',
+              rating: 0,
+              reviewCount: 0,
+              amenities: const [],
+            ),
+          );
+    }
+    return true;
+  }
+}
+
+final wardenInvitationsProvider =
+    NotifierProvider<WardenInvitationsNotifier, List<WardenInvitation>>(
+      WardenInvitationsNotifier.new,
+    );
+
+class WardenInvitationsNotifier
+    extends PersistedListNotifier<WardenInvitation> {
+  @override
+  String get storageKey => LocalDataKeys.wardenInvitations;
+
+  @override
+  List<WardenInvitation> get defaultValues => const [];
+
+  @override
+  WardenInvitation decodeValue(Object? value) =>
+      WardenInvitation.fromJson(value);
+
+  @override
+  Map<String, Object?> encodeValue(WardenInvitation value) => value.toJson();
+
+  bool invite({
+    required String ownerId,
+    required String pgId,
+    required String name,
+    required String phone,
+    required String email,
+  }) {
+    final normalizedEmail = email.trim().toLowerCase();
+    if (name.trim().length < 2 ||
+        !RegExp(r'^[6-9]\d{9}$').hasMatch(phone) ||
+        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(normalizedEmail) ||
+        !ref
+            .read(ownerPgsProvider)
+            .any((pg) => pg.id == pgId && pg.ownerId == ownerId) ||
+        state.any(
+          (item) =>
+              item.status == WardenInvitationStatus.pending &&
+              (item.email == normalizedEmail || item.phone == phone),
+        )) {
+      return false;
+    }
+    final now = DateTime.now();
+    state = [
+      ...state,
+      WardenInvitation(
+        id: 'warden_invitation_${now.microsecondsSinceEpoch}',
+        ownerId: ownerId,
+        pgId: pgId,
+        name: name.trim(),
+        phone: phone,
+        email: normalizedEmail,
+        createdAt: now,
+        expiresAt: now.add(const Duration(days: 7)),
+        status: WardenInvitationStatus.pending,
+      ),
+    ];
+    persist();
+    return true;
+  }
+
+  void accept(String id) {
+    state = [
+      for (final item in state)
+        if (item.id == id &&
+            item.effectiveStatus == WardenInvitationStatus.pending)
+          item.copyWith(status: WardenInvitationStatus.accepted)
+        else
+          item,
+    ];
+    persist();
+  }
+}
+
+final wardenAssignmentsProvider =
+    NotifierProvider<WardenAssignmentsNotifier, List<WardenAssignment>>(
+      WardenAssignmentsNotifier.new,
+    );
+
+class WardenAssignmentsNotifier
+    extends PersistedListNotifier<WardenAssignment> {
+  @override
+  String get storageKey => LocalDataKeys.wardenAssignments;
+
+  @override
+  List<WardenAssignment> get defaultValues => const [
+    WardenAssignment(
+      id: 'warden_assignment_seed',
+      ownerId: '9000000001',
+      wardenInvitationId: 'staff_kumar',
+      pgId: AppConstants.ownerPgId,
+      phone: '9000000003',
+      name: 'Kumar',
+      active: true,
+    ),
+  ];
+
+  @override
+  WardenAssignment decodeValue(Object? value) =>
+      WardenAssignment.fromJson(value);
+
+  @override
+  Map<String, Object?> encodeValue(WardenAssignment value) => value.toJson();
+
+  bool assign(WardenInvitation invitation, {String? wardenInvitationId}) {
+    if (invitation.status != WardenInvitationStatus.accepted ||
+        state.any(
+          (item) =>
+              item.wardenInvitationId == (wardenInvitationId ?? invitation.id),
+        )) {
+      return false;
+    }
+    state = [
+      ...state,
+      WardenAssignment(
+        id: 'warden_assignment_${invitation.id}',
+        ownerId: invitation.ownerId,
+        wardenInvitationId: wardenInvitationId ?? invitation.id,
+        pgId: invitation.pgId,
+        phone: invitation.phone,
+        name: invitation.name,
+        active: true,
+      ),
+    ];
+    persist();
     return true;
   }
 }
@@ -807,6 +1105,19 @@ class StaffNotifier extends PersistedListNotifier<StaffMember> {
       ),
     ];
     persist();
+    if (!ref
+        .read(wardenInvitationsProvider.notifier)
+        .invite(
+          ownerId: pg.ownerId,
+          pgId: pg.id,
+          name: name.trim(),
+          phone: phone,
+          email: normalizedEmail,
+        )) {
+      state = state.where((member) => member.id != id).toList();
+      persist();
+      return false;
+    }
     return true;
   }
 
