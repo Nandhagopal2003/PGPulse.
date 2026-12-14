@@ -7,6 +7,7 @@ import { Logo } from "./Logo";
 const links = [
   { label: "Platform", href: "#platform" },
   { label: "Roles", href: "#roles" },
+  { label: "For PG Owners", href: "#owner-partnership" },
   { label: "How it works", href: "#how-it-works" },
   { label: "App", href: "#app" },
 ];

@@ -10,6 +10,7 @@ import 'package:pgpulse/data/models/pg.dart';
 import 'package:pgpulse/data/models/pg_listing.dart';
 import 'package:pgpulse/data/models/owner_application.dart';
 import 'package:pgpulse/data/providers.dart';
+import 'package:pgpulse/features/auth/auth_provider.dart';
 
 class AdminPgsPage extends ConsumerWidget {
   const AdminPgsPage({super.key});
@@ -173,12 +174,7 @@ class _OwnerApplicationCard extends ConsumerWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: FilledButton(
-                      onPressed: () => ref
-                          .read(ownerApplicationsProvider.notifier)
-                          .review(
-                            application.id,
-                            OwnerApplicationStatus.approved,
-                          ),
+                      onPressed: () => _approve(context, ref),
                       child: const Text('Approve'),
                     ),
                   ),
@@ -189,6 +185,36 @@ class _OwnerApplicationCard extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _approve(BuildContext context, WidgetRef ref) async {
+    final reviewed = ref
+        .read(ownerApplicationsProvider.notifier)
+        .review(application.id, OwnerApplicationStatus.approved);
+    if (!reviewed || !context.mounted) {
+      return;
+    }
+    final approved = ref
+        .read(ownerApplicationsProvider)
+        .where((item) => item.id == application.id)
+        .firstOrNull;
+    if (approved == null) {
+      return;
+    }
+    try {
+      await ref.read(authProvider.notifier).activateApprovedOwner(approved);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Owner account activated.')),
+        );
+      }
+    } on StateError catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    }
   }
 
   Future<void> _reject(BuildContext context, WidgetRef ref) async {

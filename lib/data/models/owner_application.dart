@@ -13,6 +13,8 @@ class OwnerApplication {
     required this.verificationDetails,
     required this.photoPaths,
     required this.documentPaths,
+    this.passwordSalt,
+    this.passwordHash,
     required this.status,
     required this.submittedAt,
     this.reviewedAt,
@@ -31,6 +33,8 @@ class OwnerApplication {
   final String verificationDetails;
   final List<String> photoPaths;
   final List<String> documentPaths;
+  final String? passwordSalt;
+  final String? passwordHash;
   final OwnerApplicationStatus status;
   final DateTime submittedAt;
   final DateTime? reviewedAt;
@@ -49,6 +53,8 @@ class OwnerApplication {
     'verificationDetails': verificationDetails,
     'photoPaths': photoPaths,
     'documentPaths': documentPaths,
+    'passwordSalt': passwordSalt,
+    'passwordHash': passwordHash,
     'status': status.name,
     'submittedAt': submittedAt.toIso8601String(),
     'reviewedAt': reviewedAt?.toIso8601String(),
@@ -70,6 +76,8 @@ class OwnerApplication {
       verificationDetails: json['verificationDetails'] as String,
       photoPaths: (json['photoPaths'] as List).cast<String>(),
       documentPaths: (json['documentPaths'] as List).cast<String>(),
+      passwordSalt: json['passwordSalt'] as String?,
+      passwordHash: json['passwordHash'] as String?,
       status: OwnerApplicationStatus.values.byName(json['status'] as String),
       submittedAt: DateTime.parse(json['submittedAt'] as String),
       reviewedAt: json['reviewedAt'] == null
@@ -101,6 +109,8 @@ class OwnerApplication {
       verificationDetails: verificationDetails,
       photoPaths: photoPaths,
       documentPaths: documentPaths,
+      passwordSalt: passwordSalt,
+      passwordHash: passwordHash,
       status: status ?? this.status,
       submittedAt: submittedAt,
       reviewedAt: reviewedAt ?? this.reviewedAt,

@@ -10,6 +10,9 @@ import {
 import { Navigation } from "@/components/Navigation";
 import { Logo } from "@/components/Logo";
 
+const ownerEnquiryUrl =
+  "https://docs.google.com/forms/d/e/1FAIpQLSc_AaXpCL8520LOK--08L1Jj8iqfv5LYpim6vM1GBlphstC8Q/viewform";
+
 const reveal = {
   initial: { opacity: 0, y: 28 },
   whileInView: { opacity: 1, y: 0 },
@@ -371,6 +374,45 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="section owner-partnership-section" id="owner-partnership">
+        <div className="page-container">
+          <motion.div {...reveal} className="owner-partnership-panel">
+            <div className="owner-partnership-copy">
+              <span className="eyebrow">For PG Owners</span>
+              <h2>Are you a PG Owner?</h2>
+              <p>
+                Bring your PG property to PGPulse and manage your operations
+                smarter.
+              </p>
+              <a
+                className="button button-primary"
+                href={ownerEnquiryUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                List Your PG with PGPulse <ArrowIcon />
+              </a>
+            </div>
+
+            <div className="owner-contact-options">
+              <span className="owner-contact-label">Direct business contact</span>
+              <a
+                href="https://wa.me/917904603620"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span>WhatsApp</span>
+                <strong>+91 79046 03620</strong>
+              </a>
+              <a href="mailto:nandhagopal3710@gmail.com">
+                <span>Email</span>
+                <strong>nandhagopal3710@gmail.com</strong>
+              </a>
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
       <section className="section process-section" id="how-it-works">
         <div className="page-container">
           <motion.div {...reveal} className="section-heading heading-light">
@@ -495,6 +537,7 @@ export default function Home() {
               <b>Explore</b>
               <a href="#platform">Platform</a>
               <a href="#roles">Roles</a>
+              <a href="#owner-partnership">For PG Owners</a>
               <a href="#app">App preview</a>
             </div>
             <div>

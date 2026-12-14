@@ -9,6 +9,7 @@ import 'package:pgpulse/data/models/owner_application.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/app_onboarding_screen.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
+import 'package:pgpulse/features/auth/demo_accounts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -25,15 +26,12 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    await container
-        .read(authProvider.notifier)
-        .login(
-          const AppUser(
-            name: 'Pending Owner',
-            phone: '9000000020',
-            role: UserRole.owner,
-          ),
-        );
+    final draft = await DemoAccountDraft.create(
+      name: 'Pending Owner',
+      email: 'pending@example.com',
+      phone: '9000000020',
+      password: 'LocalPass123',
+    );
     final application = OwnerApplication(
       id: 'owner_application_pending_test',
       ownerId: '9000000020',
@@ -46,6 +44,8 @@ void main() {
       verificationDetails: 'Demo verification details',
       photoPaths: [],
       documentPaths: [],
+      passwordSalt: draft.passwordSalt,
+      passwordHash: draft.passwordHash,
       status: OwnerApplicationStatus.pending,
       submittedAt: DateTime(2026, 12, 13),
       history: [],
@@ -54,6 +54,15 @@ void main() {
       container.read(ownerApplicationsProvider.notifier).submit(application),
       isTrue,
     );
+    await container
+        .read(authProvider.notifier)
+        .loginApplicationStatus(
+          const AppUser(
+            name: 'Pending Owner',
+            phone: '9000000020',
+            role: UserRole.owner,
+          ),
+        );
     expect(
       container.read(ownerApplicationStatusProvider),
       OwnerApplicationStatus.pending,
@@ -68,6 +77,14 @@ void main() {
     container
         .read(ownerApplicationsProvider.notifier)
         .review(application.id, OwnerApplicationStatus.approved);
+    await container
+        .read(authProvider.notifier)
+        .activateApprovedOwner(
+          container
+              .read(ownerApplicationsProvider)
+              .where((item) => item.id == application.id)
+              .single,
+        );
     expect(
       container.read(ownerApplicationStatusProvider),
       OwnerApplicationStatus.approved,
@@ -79,6 +96,16 @@ void main() {
     expect(
       container.read(listingsProvider).any((item) => item.id == pg.id),
       isFalse,
+    );
+    await container.read(authProvider.notifier).logout();
+    expect(
+      await container
+          .read(authProvider.notifier)
+          .loginWithCredentials(
+            email: 'pending@example.com',
+            password: 'LocalPass123',
+          ),
+      isTrue,
     );
 
     container
@@ -99,6 +126,16 @@ void main() {
           .single
           .history,
       hasLength(2),
+    );
+    await container.read(authProvider.notifier).logout();
+    expect(
+      await container
+          .read(authProvider.notifier)
+          .loginWithCredentials(
+            email: 'pending@example.com',
+            password: 'LocalPass123',
+          ),
+      isFalse,
     );
   });
 
@@ -135,6 +172,8 @@ void main() {
       verificationDetails: 'Demo verification details',
       photoPaths: [],
       documentPaths: [],
+      passwordSalt: 'AAAAAAAAAAAAAAAAAAAAAA==',
+      passwordHash: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
       status: OwnerApplicationStatus.pending,
       submittedAt: DateTime(2026, 12, 13),
       history: [],
@@ -153,6 +192,14 @@ void main() {
     container
         .read(ownerApplicationsProvider.notifier)
         .review(application.id, OwnerApplicationStatus.approved);
+    await container
+        .read(authProvider.notifier)
+        .activateApprovedOwner(
+          container
+              .read(ownerApplicationsProvider)
+              .where((item) => item.id == application.id)
+              .single,
+        );
     await tester.pumpAndSettle();
     expect(find.text('Hello, Pending Owner'), findsOneWidget);
   });

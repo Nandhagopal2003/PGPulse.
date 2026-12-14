@@ -86,7 +86,7 @@ void main() {
       phone: '9876543210',
       password: password,
     );
-    final account = draft.toAccount(UserRole.owner);
+    final account = draft.toAccount(UserRole.tenant);
 
     final firstContainer = ProviderContainer(
       overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
@@ -105,7 +105,7 @@ void main() {
     final restoredAccount = restored
         .read(demoAccountsProvider)
         .singleWhere((item) => item.email == 'owner@example.com');
-    expect(restoredAccount.role, UserRole.owner);
+    expect(restoredAccount.role, UserRole.tenant);
     await restored.read(authProvider.notifier).logout();
     expect(
       await restored
@@ -263,6 +263,7 @@ void main() {
     expect(find.text('Application pending approval'), findsOneWidget);
     expect(prefs.getString(SessionKeys.phone), '9876543211');
     expect(prefs.getString(SessionKeys.role), 'owner');
+    expect(prefs.getString(demoAccountsStorageKey), isNull);
   });
 
   test('public demo lookup excludes internal roles', () {

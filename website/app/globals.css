@@ -707,6 +707,81 @@ a {
   perspective: 900px;
 }
 
+.owner-partnership-section {
+  background: #fff;
+}
+
+.owner-partnership-panel {
+  display: grid;
+  grid-template-columns: 1.3fr 0.7fr;
+  gap: 64px;
+  align-items: center;
+  padding: 72px;
+  border: 1px solid var(--line);
+  border-radius: 34px;
+  background:
+    radial-gradient(circle at 88% 12%, rgba(32, 182, 165, 0.13), transparent 28%),
+    linear-gradient(135deg, #fff 0%, #f8f5ef 100%);
+  box-shadow: 0 28px 72px rgba(11, 27, 51, 0.08);
+}
+
+.owner-partnership-copy h2 {
+  margin: 18px 0 0;
+  font-size: clamp(40px, 5vw, 64px);
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+}
+
+.owner-partnership-copy p {
+  max-width: 660px;
+  margin: 22px 0 30px;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.75;
+}
+
+.owner-contact-options {
+  display: grid;
+  gap: 12px;
+}
+
+.owner-contact-label {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.owner-contact-options a {
+  display: grid;
+  gap: 4px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.78);
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease;
+}
+
+.owner-contact-options a:hover {
+  transform: translateY(-2px);
+  border-color: rgba(239, 63, 67, 0.35);
+}
+
+.owner-contact-options span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.owner-contact-options strong {
+  overflow-wrap: anywhere;
+  font-size: 15px;
+}
+
 .role-visual-glow {
   position: absolute;
   inset: 12%;
@@ -1225,6 +1300,12 @@ footer {
     grid-template-columns: 1fr;
   }
 
+  .owner-partnership-panel {
+    grid-template-columns: 1fr;
+    gap: 38px;
+    padding: 56px;
+  }
+
   .download-copy {
     padding: 72px 56px 46px;
   }
@@ -1269,6 +1350,19 @@ footer {
   .hero-proof i {
     width: 50px;
     height: 1px;
+  }
+
+  .owner-partnership-panel {
+    padding: 38px 28px;
+    border-radius: 26px;
+  }
+
+  .owner-partnership-copy h2 {
+    font-size: clamp(36px, 12vw, 52px);
+  }
+
+  .owner-partnership-copy p {
+    font-size: 16px;
   }
 
   .building-stage {

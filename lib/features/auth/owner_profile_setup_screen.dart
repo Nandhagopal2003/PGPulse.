@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
+import 'package:pgpulse/data/models/app_user.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/owner_application.dart';
 import 'package:pgpulse/data/providers.dart';
@@ -83,8 +84,6 @@ class _OwnerProfileSetupScreenState
         passwordSalt: widget.draft.passwordSalt,
         passwordHash: widget.draft.passwordHash,
       );
-      final account = draft.toAccount(UserRole.owner);
-      await ref.read(demoAccountsProvider.notifier).add(account);
       final now = DateTime.now();
       final submitted = ref
           .read(ownerApplicationsProvider.notifier)
@@ -101,6 +100,8 @@ class _OwnerProfileSetupScreenState
               verificationDetails: verification,
               photoPaths: _photoPaths,
               documentPaths: _documentPaths,
+              passwordSalt: draft.passwordSalt,
+              passwordHash: draft.passwordHash,
               status: OwnerApplicationStatus.pending,
               submittedAt: now,
               history: [
@@ -112,12 +113,13 @@ class _OwnerProfileSetupScreenState
             ),
           );
       if (!submitted) {
-        await ref
-            .read(demoAccountsProvider.notifier)
-            .removeAccount(draft.phone, UserRole.owner);
         throw StateError('An owner application already exists.');
       }
-      await ref.read(authProvider.notifier).login(account.toAppUser());
+      await ref
+          .read(authProvider.notifier)
+          .loginApplicationStatus(
+            AppUser(name: name, phone: draft.phone, role: UserRole.owner),
+          );
     } on StateError catch (error) {
       if (mounted) setState(() => _error = error.message);
     } finally {

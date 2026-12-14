@@ -210,6 +210,17 @@ class AuthNotifier extends Notifier<AppUser?> {
             !_wardenAssignmentExists(phone, invitationId)) {
           return null;
         }
+        if (role == UserRole.owner) {
+          final application = ref
+              .read(ownerApplicationsProvider)
+              .where((item) => item.ownerId == phone)
+              .firstOrNull;
+          if (application == null ||
+              (application.status == OwnerApplicationStatus.approved &&
+                  !_approvedOwnerAccountExists(phone))) {
+            return null;
+          }
+        }
         return AppUser(
           name: name,
           phone: phone,
@@ -222,26 +233,25 @@ class AuthNotifier extends Notifier<AppUser?> {
   }
 
   Future<void> login(AppUser user) async {
+    if (user.role == UserRole.owner &&
+        !_approvedOwnerAccountExists(user.phone)) {
+      throw StateError('This Owner account is not approved or active.');
+    }
     if (user.role == UserRole.warden &&
         !_wardenAssignmentExists(user.phone, user.wardenInvitationId)) {
       throw StateError('This Warden account is inactive or unassigned.');
     }
-    final prefs = ref.read(sharedPreferencesProvider);
-    final phoneSaved = await prefs.setString(SessionKeys.phone, user.phone);
-    final nameSaved = await prefs.setString(SessionKeys.name, user.name);
-    final roleSaved = await prefs.setString(SessionKeys.role, user.role.name);
-    final invitationSaved = user.wardenInvitationId == null
-        ? await prefs.remove(SessionKeys.wardenInvitationId)
-        : await prefs.setString(
-            SessionKeys.wardenInvitationId,
-            user.wardenInvitationId!,
-          );
-    if (!phoneSaved || !nameSaved || !roleSaved || !invitationSaved) {
-      throw StateError('Could not save the local demo session.');
+    await _saveSession(user);
+  }
+
+  Future<void> loginApplicationStatus(AppUser user) async {
+    if (user.role != UserRole.owner ||
+        !ref
+            .read(ownerApplicationsProvider)
+            .any((item) => item.ownerId == user.phone)) {
+      throw StateError('No Owner application found.');
     }
-    ref.invalidate(currentOwnerPgsProvider);
-    ref.invalidate(currentOwnerPgProvider);
-    state = user;
+    await _saveSession(user);
   }
 
   Future<bool> loginWithCredentials({
@@ -259,11 +269,32 @@ class AuthNotifier extends Notifier<AppUser?> {
             )) {
           return false;
         }
+        if (account.role == UserRole.owner &&
+            !_approvedOwnerAccountExists(account.phone)) {
+          return false;
+        }
         await login(account.toAppUser());
         return true;
       }
     }
     return false;
+  }
+
+  Future<void> activateApprovedOwner(OwnerApplication application) async {
+    if (application.status != OwnerApplicationStatus.approved ||
+        application.passwordSalt == null ||
+        application.passwordHash == null) {
+      throw StateError('The Owner application is not ready for activation.');
+    }
+    final account = DemoAccount(
+      phone: application.mobile,
+      name: application.ownerName,
+      role: UserRole.owner,
+      email: application.email,
+      passwordSalt: application.passwordSalt,
+      passwordHash: application.passwordHash,
+    );
+    await ref.read(demoAccountsProvider.notifier).add(account);
   }
 
   Future<void> registerInvitedWarden(DemoAccountDraft draft) async {
@@ -334,6 +365,39 @@ class AuthNotifier extends Notifier<AppUser?> {
     ref.invalidate(currentOwnerPgsProvider);
     ref.invalidate(currentOwnerPgProvider);
     state = null;
+  }
+
+  Future<void> _saveSession(AppUser user) async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    final phoneSaved = await prefs.setString(SessionKeys.phone, user.phone);
+    final nameSaved = await prefs.setString(SessionKeys.name, user.name);
+    final roleSaved = await prefs.setString(SessionKeys.role, user.role.name);
+    final invitationSaved = user.wardenInvitationId == null
+        ? await prefs.remove(SessionKeys.wardenInvitationId)
+        : await prefs.setString(
+            SessionKeys.wardenInvitationId,
+            user.wardenInvitationId!,
+          );
+    if (!phoneSaved || !nameSaved || !roleSaved || !invitationSaved) {
+      throw StateError('Could not save the local demo session.');
+    }
+    ref.invalidate(currentOwnerPgsProvider);
+    ref.invalidate(currentOwnerPgProvider);
+    state = user;
+  }
+
+  bool _approvedOwnerAccountExists(String phone) {
+    final application = ref
+        .read(ownerApplicationsProvider)
+        .where((item) => item.ownerId == phone)
+        .firstOrNull;
+    return application?.status == OwnerApplicationStatus.approved &&
+        ref
+            .read(demoAccountsProvider)
+            .any(
+              (account) =>
+                  account.phone == phone && account.role == UserRole.owner,
+            );
   }
 
   bool _wardenAssignmentExists(String phone, String? invitationId) {
