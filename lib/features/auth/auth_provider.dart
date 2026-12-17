@@ -297,11 +297,37 @@ class AuthNotifier extends Notifier<AppUser?> {
     await ref.read(demoAccountsProvider.notifier).add(account);
   }
 
-  Future<void> registerInvitedWarden(DemoAccountDraft draft) async {
+  Future<void> registerInvitedWarden(
+    DemoAccountDraft draft, {
+    String? invitationToken,
+  }) async {
     if (!draft.wardenRegistration) {
       throw StateError('Warden registration must use an owner invitation.');
     }
     final email = draft.email.trim().toLowerCase();
+    WardenInvitation? localInvitation;
+    if (invitationToken != null) {
+      localInvitation = ref
+          .read(wardenInvitationsProvider)
+          .where((item) => item.token == invitationToken)
+          .firstOrNull;
+      if (localInvitation == null) {
+        throw StateError('This Warden invitation link is invalid.');
+      }
+      if (localInvitation.effectiveStatus == WardenInvitationStatus.expired) {
+        throw StateError('This Warden invitation has expired.');
+      }
+      if (localInvitation.effectiveStatus == WardenInvitationStatus.accepted) {
+        throw StateError('This Warden invitation has already been used.');
+      }
+      if (localInvitation.name != draft.name ||
+          localInvitation.phone != draft.phone ||
+          localInvitation.email != email) {
+        throw StateError(
+          'The registration details do not match this invitation.',
+        );
+      }
+    }
     final staffInvitation = ref
         .read(staffProvider)
         .where(
@@ -328,7 +354,7 @@ class AuthNotifier extends Notifier<AppUser?> {
       await ref.read(demoAccountsProvider.notifier).removeWarden(draft.phone);
       throw StateError('No Warden invitation found. Contact your PG owner.');
     }
-    final localInvitation = ref
+    localInvitation ??= ref
         .read(wardenInvitationsProvider)
         .where(
           (item) =>
@@ -341,10 +367,11 @@ class AuthNotifier extends Notifier<AppUser?> {
       await ref.read(demoAccountsProvider.notifier).removeWarden(draft.phone);
       throw StateError('No Warden invitation found. Contact your PG owner.');
     }
-    ref.read(wardenInvitationsProvider.notifier).accept(localInvitation.id);
+    final invitation = localInvitation;
+    ref.read(wardenInvitationsProvider.notifier).accept(invitation.id);
     final acceptedInvitation = ref
         .read(wardenInvitationsProvider)
-        .where((item) => item.id == localInvitation.id)
+        .where((item) => item.id == invitation.id)
         .firstOrNull;
     if (acceptedInvitation == null ||
         !ref

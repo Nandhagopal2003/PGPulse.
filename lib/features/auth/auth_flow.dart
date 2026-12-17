@@ -5,9 +5,11 @@ import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/auth/demo_accounts.dart';
 import 'package:pgpulse/features/auth/demo_screen.dart';
 import 'package:pgpulse/features/auth/otp_screen.dart';
+import 'package:pgpulse/features/auth/owner_enquiry_screen.dart';
 import 'package:pgpulse/features/auth/owner_profile_setup_screen.dart';
 import 'package:pgpulse/features/auth/phone_screen.dart';
 import 'package:pgpulse/features/auth/role_select_screen.dart';
+import 'package:pgpulse/features/auth/warden_registration_screen.dart';
 import 'package:pgpulse/features/auth/welcome_screen.dart';
 
 abstract final class AuthRoutes {
@@ -17,6 +19,8 @@ abstract final class AuthRoutes {
   static const otp = '/otp';
   static const role = '/role';
   static const ownerProfile = '/owner-profile';
+  static const ownerEnquiry = '/owner-enquiry';
+  static const wardenRegistration = '/warden-registration';
   static const demo = '/demo';
 
   static Route<void> onGenerate(RouteSettings settings) {
@@ -38,6 +42,11 @@ abstract final class AuthRoutes {
       },
       ownerProfile => switch (settings.arguments) {
         DemoAccountDraft draft => OwnerProfileSetupScreen(draft: draft),
+        _ => const WelcomeScreen(),
+      },
+      ownerEnquiry => const OwnerEnquiryScreen(),
+      wardenRegistration => switch (settings.arguments) {
+        String token => WardenRegistrationScreen(token: token),
         _ => const WelcomeScreen(),
       },
       demo => const DemoScreen(),

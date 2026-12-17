@@ -4,13 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:pgpulse/app.dart';
+import 'package:pgpulse/core/constants/app_constants.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/auth/app_onboarding_screen.dart';
 import 'package:pgpulse/features/auth/demo_accounts.dart';
 import 'package:pgpulse/features/auth/owner_profile_setup_screen.dart';
 import 'package:pgpulse/features/auth/phone_screen.dart';
+import 'package:pgpulse/features/auth/owner_enquiry_screen.dart';
+import 'package:pgpulse/features/auth/warden_registration_screen.dart';
 import 'package:pgpulse/features/tenant/tenant_experience.dart';
 import 'package:pgpulse/data/models/enums.dart';
+import 'package:pgpulse/data/models/warden_invitation.dart';
+import 'package:pgpulse/data/providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -200,6 +205,146 @@ void main() {
     expect(find.text('Hi, New Tenant'), findsOneWidget);
     expect(find.text("Let's set up your profile"), findsNothing);
     expect(find.text('PG User / Tenant'), findsNothing);
+  });
+
+  testWidgets('owner enquiry link opens the enquiry screen', (tester) async {
+    SharedPreferences.setMockInitialValues({AppOnboardingKeys.complete: true});
+    final prefs = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        child: const PgPulseApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Are you a PG Owner?'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OwnerEnquiryScreen), findsOneWidget);
+    expect(find.text('Apply to List Your PG'), findsOneWidget);
+    expect(find.text('Contact via WhatsApp'), findsOneWidget);
+    expect(find.text('Contact via Email'), findsOneWidget);
+  });
+
+  testWidgets('warden invitation activates a local Warden account', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({AppOnboardingKeys.complete: true});
+    final prefs = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    );
+    addTearDown(container.dispose);
+
+    final invitation = container
+        .read(staffProvider.notifier)
+        .invite(
+          name: 'Invited Warden',
+          phone: '9876543212',
+          email: 'warden@example.com',
+          pgId: AppConstants.ownerPgId,
+        );
+    expect(invitation, isNotNull);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: WardenRegistrationScreen(token: invitation!.token),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Invited Warden'), findsOneWidget);
+    expect(find.text('9876543212'), findsOneWidget);
+    expect(find.text('warden@example.com'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).at(4), 'warden-pass-123');
+    await tester.enterText(find.byType(TextField).at(5), 'warden-pass-123');
+    await tester.scrollUntilVisible(
+      find.textContaining('I accept'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).onChanged!(
+      true,
+    );
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.widgetWithText(FilledButton, 'Activate Account'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    tester
+        .widget<FilledButton>(
+          find.widgetWithText(FilledButton, 'Activate Account'),
+        )
+        .onPressed!();
+    await tester.pumpAndSettle();
+
+    expect(container.read(authProvider)?.role, UserRole.warden);
+    expect(
+      container
+          .read(wardenInvitationsProvider)
+          .where((item) => item.token == invitation.token)
+          .single
+          .status,
+      WardenInvitationStatus.accepted,
+    );
+  });
+
+  testWidgets('warden invitation rejects an invalid token', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        child: const MaterialApp(
+          home: WardenRegistrationScreen(token: 'invalid-token'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('This Warden invitation link is invalid.'),
+      findsOneWidget,
+    );
+  });
+
+  test('warden invitation status distinguishes expired and used links', () {
+    final now = DateTime.now();
+    final expired = WardenInvitation(
+      id: 'expired',
+      token: 'expired-token',
+      ownerId: 'owner',
+      pgId: 'pg',
+      name: 'Warden',
+      phone: '9876543210',
+      email: 'warden@example.com',
+      createdAt: now.subtract(const Duration(days: 8)),
+      expiresAt: now.subtract(const Duration(days: 1)),
+      status: WardenInvitationStatus.pending,
+    );
+    final used = WardenInvitation(
+      id: 'used',
+      token: 'used-token',
+      ownerId: 'owner',
+      pgId: 'pg',
+      name: 'Warden',
+      phone: '9876543210',
+      email: 'warden@example.com',
+      createdAt: now,
+      expiresAt: now.add(const Duration(days: 7)),
+      status: WardenInvitationStatus.accepted,
+    );
+
+    expect(expired.effectiveStatus, WardenInvitationStatus.expired);
+    expect(used.effectiveStatus, WardenInvitationStatus.accepted);
   });
 
   testWidgets('owner sign-up opens profile setup before the owner shell', (

@@ -20,6 +20,7 @@ import 'package:pgpulse/features/auth/confirm_logout.dart';
 import 'package:pgpulse/features/auth/demo_accounts.dart';
 import 'package:pgpulse/features/auth/role_switcher.dart';
 import 'package:pgpulse/features/warden/warden_store.dart';
+import 'package:share_plus/share_plus.dart';
 
 class ProfilePage extends ConsumerStatefulWidget {
   const ProfilePage({super.key});
@@ -465,7 +466,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   }
 
   Future<void> _addWarden(BuildContext context) async {
-    final invited = await showModalBottomSheet<bool>(
+    final invited = await showModalBottomSheet<WardenInvitation>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -475,13 +476,18 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       ),
       builder: (context) => const _AddWardenSheet(),
     );
-    if (invited != true || !context.mounted) {
+    if (invited == null || !context.mounted) {
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Warden invitation saved as Pending Registration.'),
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
+      builder: (_) => _WardenInvitationDetailsSheet(invitation: invited),
     );
   }
 
@@ -910,7 +916,7 @@ class _AddWardenSheetState extends ConsumerState<_AddWardenSheet> {
       final added = ref
           .read(staffProvider.notifier)
           .invite(name: name, phone: phone, email: email, pgId: pg.id);
-      if (!added) {
+      if (added == null) {
         if (mounted) {
           setState(
             () => _error =
@@ -920,7 +926,7 @@ class _AddWardenSheetState extends ConsumerState<_AddWardenSheet> {
         return;
       }
       if (mounted) {
-        Navigator.of(context).pop(true);
+        Navigator.of(context).pop(added);
       }
     } on Exception catch (error) {
       if (mounted) {
@@ -992,6 +998,99 @@ class _AddWardenSheetState extends ConsumerState<_AddWardenSheet> {
             busy: _busy,
             onPressed: _save,
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WardenInvitationDetailsSheet extends ConsumerWidget {
+  const _WardenInvitationDetailsSheet({required this.invitation});
+
+  final WardenInvitation invitation;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pgName =
+        ref
+            .watch(ownerPgsProvider)
+            .where((item) => item.id == invitation.pgId)
+            .firstOrNull
+            ?.name ??
+        '';
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: [
+          Text(
+            'Warden invitation',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 12),
+          _InvitationDetail(label: 'Warden Name', value: invitation.name),
+          _InvitationDetail(label: 'Mobile Number', value: invitation.phone),
+          _InvitationDetail(label: 'Email Address', value: invitation.email),
+          _InvitationDetail(label: 'Assigned PG', value: pgName),
+          _InvitationDetail(
+            label: 'Expires',
+            value: invitation.expiresAt.toLocal().toString(),
+          ),
+          const SizedBox(height: 12),
+          const Text('Invitation link'),
+          const SizedBox(height: 4),
+          SelectableText(invitation.invitationUrl),
+          const SizedBox(height: 16),
+          PrimaryButton(
+            label: 'Share Invitation',
+            icon: Icons.share_outlined,
+            onPressed: () => _share(context),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _share(BuildContext context) async {
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text:
+              'Activate your PGPulse Warden account: ${invitation.invitationUrl}',
+          subject: 'PGPulse Warden invitation',
+        ),
+      );
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not share the invitation.')),
+        );
+      }
+    }
+  }
+}
+
+class _InvitationDetail extends StatelessWidget {
+  const _InvitationDetail({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+          ),
+          Text(value),
         ],
       ),
     );

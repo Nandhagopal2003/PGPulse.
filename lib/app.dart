@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,8 +30,25 @@ class PgPulseApp extends ConsumerStatefulWidget {
 
 class _PgPulseAppState extends ConsumerState<PgPulseApp> {
   final _navigatorKey = GlobalKey<NavigatorState>();
+  late final AppLinks _appLinks;
+  StreamSubscription<Uri>? _linkSubscription;
+  Uri? _pendingLink;
   bool _startupComplete = false;
   AppUser? _activeUser;
+
+  @override
+  void initState() {
+    super.initState();
+    _appLinks = AppLinks();
+    _linkSubscription = _appLinks.uriLinkStream.listen(_handleIncomingLink);
+    _loadInitialLink();
+  }
+
+  @override
+  void dispose() {
+    _linkSubscription?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +66,7 @@ class _PgPulseAppState extends ConsumerState<PgPulseApp> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       home: PGPulseSplashScreen(onStartupComplete: _onStartupComplete),
+      onGenerateRoute: AuthRoutes.onGenerate,
     );
   }
 
@@ -59,7 +80,37 @@ class _PgPulseAppState extends ConsumerState<PgPulseApp> {
     _startupComplete = true;
     _activeUser = user;
     _replaceRoot(user);
+    final pendingLink = _pendingLink;
+    _pendingLink = null;
+    if (pendingLink != null) {
+      _handleIncomingLink(pendingLink);
+    }
     setState(() {});
+  }
+
+  Future<void> _loadInitialLink() async {
+    final uri = await _appLinks.getInitialLink();
+    if (uri != null) {
+      _handleIncomingLink(uri);
+    }
+  }
+
+  void _handleIncomingLink(Uri uri) {
+    if (uri.scheme != 'pgpulse' || uri.host != 'warden-register') {
+      return;
+    }
+    final token = uri.queryParameters['token'];
+    if (token == null || token.isEmpty) {
+      return;
+    }
+    if (!_startupComplete) {
+      _pendingLink = uri;
+      return;
+    }
+    _navigatorKey.currentState?.pushNamed(
+      AuthRoutes.wardenRegistration,
+      arguments: token,
+    );
   }
 
   void _replaceRoot(AppUser? user) {

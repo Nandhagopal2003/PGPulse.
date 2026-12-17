@@ -3,6 +3,7 @@ enum WardenInvitationStatus { pending, accepted, expired }
 class WardenInvitation {
   const WardenInvitation({
     required this.id,
+    required this.token,
     required this.ownerId,
     required this.pgId,
     required this.name,
@@ -14,6 +15,7 @@ class WardenInvitation {
   });
 
   final String id;
+  final String token;
   final String ownerId;
   final String pgId;
   final String name;
@@ -29,8 +31,15 @@ class WardenInvitation {
       ? WardenInvitationStatus.expired
       : status;
 
+  String get invitationUrl => Uri(
+    scheme: 'pgpulse',
+    host: 'warden-register',
+    queryParameters: {'token': token},
+  ).toString();
+
   Map<String, Object?> toJson() => {
     'id': id,
+    'token': token,
     'ownerId': ownerId,
     'pgId': pgId,
     'name': name,
@@ -43,8 +52,10 @@ class WardenInvitation {
 
   factory WardenInvitation.fromJson(Object? value) {
     final json = Map<String, dynamic>.from(value! as Map);
+    final id = json['id'] as String;
     return WardenInvitation(
-      id: json['id'] as String,
+      id: id,
+      token: json['token'] as String? ?? id,
       ownerId: json['ownerId'] as String,
       pgId: json['pgId'] as String,
       name: json['name'] as String,
@@ -59,6 +70,7 @@ class WardenInvitation {
   WardenInvitation copyWith({WardenInvitationStatus? status}) {
     return WardenInvitation(
       id: id,
+      token: token,
       ownerId: ownerId,
       pgId: pgId,
       name: name,

@@ -9,6 +9,7 @@ import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/auth/app_onboarding_screen.dart';
 import 'package:pgpulse/features/auth/demo_accounts.dart';
+import 'package:pgpulse/features/auth/auth_flow.dart';
 import 'package:pgpulse/features/auth/phone_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -43,7 +44,7 @@ void main() {
               phone: '9841011000',
               pgId: 'pg_balaji',
             ),
-        isTrue,
+        isNotNull,
       );
       expect(
         container
@@ -54,7 +55,7 @@ void main() {
               phone: '9841011001',
               pgId: 'pg_balaji',
             ),
-        isFalse,
+        isNull,
       );
       final draft = await DemoAccountDraft.create(
         name: 'Raja Kumar',
@@ -133,34 +134,19 @@ void main() {
     },
   );
 
-  testWidgets(
-    'Warden sign-up without an invitation shows the contact message',
-    (tester) async {
-      SharedPreferences.setMockInitialValues({
-        AppOnboardingKeys.complete: true,
-      });
-      final preferences = await SharedPreferences.getInstance();
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
-          child: const MaterialApp(home: PhoneScreen()),
-        ),
-      );
+  testWidgets('Warden public signup is not offered', (tester) async {
+    SharedPreferences.setMockInitialValues({AppOnboardingKeys.complete: true});
+    final preferences = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
+        child: const MaterialApp(home: PhoneScreen()),
+      ),
+    );
 
-      await tester.tap(find.text('Warden? Register with an invitation'));
-      await tester.enterText(find.byType(TextField).at(0), 'Raja Kumar');
-      await tester.enterText(find.byType(TextField).at(1), 'raja@example.com');
-      await tester.enterText(find.byType(TextField).at(2), '9841011000');
-      await tester.enterText(find.byType(TextField).at(3), 'LocalPass123');
-      await tester.tap(find.text('Sign up').last);
-      await tester.pumpAndSettle();
-
-      expect(
-        find.text('No Warden invitation found. Contact your PG owner.'),
-        findsOneWidget,
-      );
-    },
-  );
+    expect(find.text('Warden? Register with an invitation'), findsNothing);
+    expect(find.text('Are you a PG Owner?'), findsOneWidget);
+  });
 
   testWidgets('Owner invite completes the local Warden signup and login flow', (
     tester,
@@ -197,18 +183,24 @@ void main() {
     await tester.enterText(find.byType(TextField).at(2), 'raja@example.com');
     await tester.tap(find.text('Save Invitation'));
     await tester.pumpAndSettle();
-    expect(find.text('Pending Registration'), findsOneWidget);
+    expect(find.text('Warden invitation'), findsOneWidget);
+    expect(find.text('Share Invitation'), findsOneWidget);
+    final invitationLink = tester
+        .widget<SelectableText>(find.byType(SelectableText))
+        .data!;
+    final token = Uri.parse(invitationLink).queryParameters['token']!;
+    Navigator.of(tester.element(find.text('Warden invitation'))).pop();
+    await tester.pumpAndSettle();
 
     await _logout(tester);
-    await tester.tap(find.text('Warden? Register with an invitation'));
-    await tester.enterText(find.byType(TextField).at(0), 'Raja Kumar');
-    await tester.enterText(find.byType(TextField).at(1), 'raja@example.com');
-    await tester.enterText(find.byType(TextField).at(2), '9841011000');
-    await tester.enterText(find.byType(TextField).at(3), 'LocalPass123');
-    await tester.tap(find.text('Sign up').last);
+    Navigator.of(
+      tester.element(find.byType(PhoneScreen)),
+    ).pushNamed(AuthRoutes.wardenRegistration, arguments: token);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '123456');
-    await tester.tap(find.text('Verify'));
+    await tester.enterText(find.byType(TextField).at(4), 'LocalPass123');
+    await tester.enterText(find.byType(TextField).at(5), 'LocalPass123');
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.tap(find.widgetWithText(FilledButton, 'Activate Account'));
     await tester.pumpAndSettle();
     expect(find.text("Sri Balaji Men's PG"), findsOneWidget);
 

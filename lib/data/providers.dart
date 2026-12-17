@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/constants/app_constants.dart';
 import 'package:pgpulse/data/mock_data.dart';
@@ -456,7 +459,7 @@ class WardenInvitationsNotifier
   @override
   Map<String, Object?> encodeValue(WardenInvitation value) => value.toJson();
 
-  bool invite({
+  WardenInvitation? invite({
     required String ownerId,
     required String pgId,
     required String name,
@@ -475,25 +478,31 @@ class WardenInvitationsNotifier
               item.status == WardenInvitationStatus.pending &&
               (item.email == normalizedEmail || item.phone == phone),
         )) {
-      return false;
+      return null;
     }
     final now = DateTime.now();
-    state = [
-      ...state,
-      WardenInvitation(
-        id: 'warden_invitation_${now.microsecondsSinceEpoch}',
-        ownerId: ownerId,
-        pgId: pgId,
-        name: name.trim(),
-        phone: phone,
-        email: normalizedEmail,
-        createdAt: now,
-        expiresAt: now.add(const Duration(days: 7)),
-        status: WardenInvitationStatus.pending,
-      ),
-    ];
+    final random = Random.secure();
+    String token;
+    do {
+      token = base64Url
+          .encode(List<int>.generate(32, (_) => random.nextInt(256)))
+          .replaceAll('=', '');
+    } while (state.any((item) => item.token == token));
+    final invitation = WardenInvitation(
+      id: 'warden_invitation_${now.microsecondsSinceEpoch}',
+      token: token,
+      ownerId: ownerId,
+      pgId: pgId,
+      name: name.trim(),
+      phone: phone,
+      email: normalizedEmail,
+      createdAt: now,
+      expiresAt: now.add(const Duration(days: 7)),
+      status: WardenInvitationStatus.pending,
+    );
+    state = [...state, invitation];
     persist();
-    return true;
+    return invitation;
   }
 
   void accept(String id) {
@@ -1067,7 +1076,7 @@ class StaffNotifier extends PersistedListNotifier<StaffMember> {
   @override
   Map<String, Object?> encodeValue(StaffMember value) => value.toJson();
 
-  bool invite({
+  WardenInvitation? invite({
     required String name,
     required String phone,
     required String email,
@@ -1083,7 +1092,7 @@ class StaffNotifier extends PersistedListNotifier<StaffMember> {
               member.email?.trim().toLowerCase() == normalizedEmail ||
               member.phone == phone,
         )) {
-      return false;
+      return null;
     }
 
     final baseId = 'warden_invite_${DateTime.now().microsecondsSinceEpoch}';
@@ -1105,7 +1114,7 @@ class StaffNotifier extends PersistedListNotifier<StaffMember> {
       ),
     ];
     persist();
-    if (!ref
+    final invitation = ref
         .read(wardenInvitationsProvider.notifier)
         .invite(
           ownerId: pg.ownerId,
@@ -1113,12 +1122,13 @@ class StaffNotifier extends PersistedListNotifier<StaffMember> {
           name: name.trim(),
           phone: phone,
           email: normalizedEmail,
-        )) {
+        );
+    if (invitation == null) {
       state = state.where((member) => member.id != id).toList();
       persist();
-      return false;
+      return null;
     }
-    return true;
+    return invitation;
   }
 
   bool registerInvitation(String id, String name) {

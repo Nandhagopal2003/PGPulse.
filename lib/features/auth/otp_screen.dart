@@ -44,22 +44,6 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     }
 
     if (widget.signup != null) {
-      if (widget.signup!.wardenRegistration) {
-        setState(() {
-          _error = null;
-          _busy = true;
-        });
-        try {
-          await ref
-              .read(authProvider.notifier)
-              .registerInvitedWarden(widget.signup!);
-        } on StateError catch (error) {
-          if (mounted) setState(() => _error = error.message);
-        } finally {
-          if (mounted) setState(() => _busy = false);
-        }
-        return;
-      }
       await Navigator.of(
         context,
       ).pushNamed(AuthRoutes.role, arguments: widget.signup);
