@@ -21,6 +21,8 @@ abstract final class SessionKeys {
   static const name = 'session_name';
   static const role = 'session_role';
   static const wardenInvitationId = 'session_warden_invitation_id';
+  static String ownerProfileComplete(String phone) =>
+      'owner_profile_complete_v1_$phone';
 }
 
 final authProvider = NotifierProvider<AuthNotifier, AppUser?>(AuthNotifier.new);
@@ -64,6 +66,19 @@ final ownerApplicationStatusProvider = Provider<OwnerApplicationStatus?>((ref) {
       .where((item) => item.ownerId == user!.phone)
       .firstOrNull
       ?.status;
+});
+final approvedOwnerProfileCompleteProvider = Provider<bool>((ref) {
+  final user = ref.watch(authProvider);
+  if (user?.role != UserRole.owner) return false;
+  final account = ref
+      .watch(demoAccountsProvider)
+      .where((item) => item.phone == user!.phone)
+      .firstOrNull;
+  if (account?.isSeeded == true) return true;
+  return ref
+          .watch(sharedPreferencesProvider)
+          .getBool(SessionKeys.ownerProfileComplete(user!.phone)) ??
+      false;
 });
 final demoAccountsProvider =
     NotifierProvider<DemoAccountsNotifier, List<DemoAccount>>(
@@ -206,6 +221,33 @@ class AuthNotifier extends Notifier<AppUser?> {
     }
     for (final role in UserRole.values) {
       if (role.name == roleName) {
+        final trustedAccount = ref
+            .read(demoAccountsProvider)
+            .where((account) => account.phone == phone && account.role == role)
+            .firstOrNull;
+        if (trustedAccount == null) {
+          if (role == UserRole.tenant) {
+            return AppUser(name: name, phone: phone, role: UserRole.tenant);
+          }
+          if (role == UserRole.owner) {
+            final application = ref
+                .read(ownerApplicationsProvider)
+                .where((item) => item.ownerId == phone)
+                .firstOrNull;
+            if (application != null &&
+                application.status != OwnerApplicationStatus.approved) {
+              return AppUser(
+                name: application.ownerName,
+                phone: phone,
+                role: UserRole.owner,
+              );
+            }
+          }
+          return null;
+        }
+        if (role == UserRole.tenant && trustedAccount.role != UserRole.tenant) {
+          return null;
+        }
         if (role == UserRole.warden &&
             !_wardenAssignmentExists(phone, invitationId)) {
           return null;
@@ -222,7 +264,7 @@ class AuthNotifier extends Notifier<AppUser?> {
           }
         }
         return AppUser(
-          name: name,
+          name: trustedAccount.name,
           phone: phone,
           role: role,
           wardenInvitationId: invitationId,
@@ -233,6 +275,15 @@ class AuthNotifier extends Notifier<AppUser?> {
   }
 
   Future<void> login(AppUser user) async {
+    final trustedAccount = ref
+        .read(demoAccountsProvider)
+        .where(
+          (account) => account.phone == user.phone && account.role == user.role,
+        )
+        .firstOrNull;
+    if (trustedAccount == null && user.role != UserRole.tenant) {
+      throw StateError('This account is not recognised. Sign in again.');
+    }
     if (user.role == UserRole.owner &&
         !_approvedOwnerAccountExists(user.phone)) {
       throw StateError('This Owner account is not approved or active.');
@@ -278,6 +329,12 @@ class AuthNotifier extends Notifier<AppUser?> {
       }
     }
     return false;
+  }
+
+  Future<void> registerTenant(DemoAccountDraft draft) async {
+    final account = draft.toAccount(UserRole.tenant);
+    await ref.read(demoAccountsProvider.notifier).add(account);
+    await login(account.toAppUser());
   }
 
   Future<void> activateApprovedOwner(OwnerApplication application) async {

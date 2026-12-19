@@ -70,7 +70,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         ),
         if (kDebugMode)
           Text(
-            'Long-press the logo to switch the demo role.',
+            'Long-press the logo to switch the demo account.',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall,
           ),

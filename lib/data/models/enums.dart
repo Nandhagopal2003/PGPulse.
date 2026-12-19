@@ -1,6 +1,6 @@
 enum UserRole { owner, tenant, warden, admin }
 
-const publicSignupRoles = [UserRole.tenant, UserRole.owner];
+const publicSignupRoles = [UserRole.tenant];
 
 extension UserRoleX on UserRole {
   String get label => switch (this) {

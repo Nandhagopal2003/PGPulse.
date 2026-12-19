@@ -121,7 +121,7 @@ void main() {
     expect(restored.read(authProvider)?.name, 'Local Owner');
   });
 
-  testWidgets('public sign-up offers tenant and owner only', (tester) async {
+  testWidgets('public sign-up automatically creates a tenant', (tester) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -147,16 +147,11 @@ void main() {
     await tester.tap(find.text('Verify'));
     await tester.pumpAndSettle();
 
-    expect(find.text('PG User / Tenant'), findsOneWidget);
-    expect(find.text('PG Owner'), findsOneWidget);
+    expect(find.text('Select your Role'), findsNothing);
+    expect(find.text('PG User / Tenant'), findsNothing);
+    expect(find.text('PG Owner'), findsNothing);
     expect(find.text('Warden'), findsNothing);
     expect(find.text('Admin'), findsNothing);
-
-    await tester.tap(find.byKey(const ValueKey('role-tenant')));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Continue'));
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
     expect(find.text("Let's set up your profile"), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('tenant-preferred-city')),
@@ -347,7 +342,7 @@ void main() {
     expect(used.effectiveStatus, WardenInvitationStatus.accepted);
   });
 
-  testWidgets('owner sign-up opens profile setup before the owner shell', (
+  testWidgets('owner role is not offered during public tenant sign-up', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(400, 900);
@@ -375,40 +370,13 @@ void main() {
     await tester.tap(find.text('Verify'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('role-owner')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(OwnerProfileSetupScreen), findsOneWidget);
-    expect(find.text('Set up your owner profile'), findsOneWidget);
-    expect(
-      tester
-          .widget<TextField>(find.byKey(const ValueKey('owner-profile-name')))
-          .controller
-          ?.text,
-      'New Owner',
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('owner-business-name')),
-      'New Owner PG',
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('owner-address')),
-      'Porur, Chennai',
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('owner-verification-details')),
-      'Demo property ownership details',
-    );
-    await tester.tap(find.widgetWithText(FilledButton, 'Submit application'));
-    await tester.pumpAndSettle();
-
     expect(find.byType(OwnerProfileSetupScreen), findsNothing);
-    expect(find.text('Application pending approval'), findsOneWidget);
+    expect(find.text('Select your Role'), findsNothing);
+    expect(find.text('PG Owner'), findsNothing);
+    expect(find.text("Let's set up your profile"), findsOneWidget);
     expect(prefs.getString(SessionKeys.phone), '9876543211');
-    expect(prefs.getString(SessionKeys.role), 'owner');
-    expect(prefs.getString(demoAccountsStorageKey), isNull);
+    expect(prefs.getString(SessionKeys.role), 'tenant');
+    expect(prefs.getString(demoAccountsStorageKey), contains('new.owner@example.com'));
   });
 
   test('public demo lookup excludes internal roles', () {
@@ -416,7 +384,7 @@ void main() {
     expect(demoAccountFor('9000000004'), isNull);
     expect(
       demoAccountsFor(includeInternal: false).map((account) => account.role),
-      containsAll([UserRole.tenant, UserRole.owner]),
+      containsAll([UserRole.tenant]),
     );
   });
 

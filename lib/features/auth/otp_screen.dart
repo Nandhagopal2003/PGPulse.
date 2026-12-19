@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/constants/app_constants.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/widgets/primary_button.dart';
-import 'package:pgpulse/features/auth/auth_flow.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/auth/auth_scaffold.dart';
 import 'package:pgpulse/features/auth/demo_accounts.dart';
@@ -44,9 +43,16 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     }
 
     if (widget.signup != null) {
-      await Navigator.of(
-        context,
-      ).pushNamed(AuthRoutes.role, arguments: widget.signup);
+      setState(() => _busy = true);
+      try {
+        await ref
+            .read(authProvider.notifier)
+            .registerTenant(widget.signup!);
+      } on StateError catch (error) {
+        if (mounted) setState(() => _error = error.message);
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
       return;
     }
 

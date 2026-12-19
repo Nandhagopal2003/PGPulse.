@@ -11,9 +11,9 @@ import 'package:pgpulse/features/auth/auth_scaffold.dart';
 import 'package:pgpulse/features/auth/demo_accounts.dart';
 
 class OwnerProfileSetupScreen extends ConsumerStatefulWidget {
-  const OwnerProfileSetupScreen({super.key, required this.draft});
+  const OwnerProfileSetupScreen({super.key, this.draft});
 
-  final DemoAccountDraft draft;
+  final DemoAccountDraft? draft;
 
   @override
   ConsumerState<OwnerProfileSetupScreen> createState() =>
@@ -27,6 +27,8 @@ class _OwnerProfileSetupScreenState
   late final TextEditingController _addressController;
   late final TextEditingController _buildingCountController;
   late final TextEditingController _verificationController;
+  late final TextEditingController _phoneController;
+  late final TextEditingController _emailController;
   final _picker = ImagePicker();
   final _photoPaths = <String>[];
   final _documentPaths = <String>[];
@@ -36,11 +38,32 @@ class _OwnerProfileSetupScreenState
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.draft.name);
-    _businessController = TextEditingController();
-    _addressController = TextEditingController();
-    _buildingCountController = TextEditingController(text: '1');
-    _verificationController = TextEditingController();
+    final user = ref.read(authProvider);
+    final application = ref
+        .read(ownerApplicationsProvider)
+        .where((item) => item.ownerId == user?.phone)
+        .firstOrNull;
+    _nameController = TextEditingController(
+      text: widget.draft?.name ?? application?.ownerName ?? user?.name ?? '',
+    );
+    _businessController = TextEditingController(
+      text: application?.businessName ?? '',
+    );
+    _addressController = TextEditingController(
+      text: application?.address ?? '',
+    );
+    _buildingCountController = TextEditingController(
+      text: application?.buildingCount.toString() ?? '1',
+    );
+    _verificationController = TextEditingController(
+      text: application?.verificationDetails ?? '',
+    );
+    _phoneController = TextEditingController(
+      text: widget.draft?.phone ?? application?.mobile ?? user?.phone ?? '',
+    );
+    _emailController = TextEditingController(
+      text: widget.draft?.email ?? application?.email ?? '',
+    );
   }
 
   @override
@@ -50,6 +73,8 @@ class _OwnerProfileSetupScreenState
     _addressController.dispose();
     _buildingCountController.dispose();
     _verificationController.dispose();
+    _phoneController.dispose();
+    _emailController.dispose();
     super.dispose();
   }
 
@@ -77,31 +102,41 @@ class _OwnerProfileSetupScreenState
       _error = null;
     });
     try {
-      final draft = DemoAccountDraft(
-        name: name,
-        email: widget.draft.email,
-        phone: widget.draft.phone,
-        passwordSalt: widget.draft.passwordSalt,
-        passwordHash: widget.draft.passwordHash,
-      );
+      final draft = widget.draft;
+      if (draft == null) {
+        final user = ref.read(authProvider);
+        if (user == null || user.role != UserRole.owner) {
+          throw StateError('A trusted approved Owner account is required.');
+        }
+        final saved = await ref.read(sharedPreferencesProvider).setBool(
+          SessionKeys.ownerProfileComplete(user.phone),
+          true,
+        );
+        if (!saved) {
+          throw StateError('Could not save the Owner profile.');
+        }
+        ref.invalidate(approvedOwnerProfileCompleteProvider);
+        return;
+      }
+      final applicationDraft = draft;
       final now = DateTime.now();
       final submitted = ref
           .read(ownerApplicationsProvider.notifier)
           .submit(
             OwnerApplication(
               id: 'owner_application_${now.microsecondsSinceEpoch}',
-              ownerId: draft.phone,
+              ownerId: applicationDraft.phone,
               ownerName: name,
-              mobile: draft.phone,
-              email: draft.email,
+              mobile: applicationDraft.phone,
+              email: applicationDraft.email,
               businessName: businessName,
               address: address,
               buildingCount: buildingCount,
               verificationDetails: verification,
               photoPaths: _photoPaths,
               documentPaths: _documentPaths,
-              passwordSalt: draft.passwordSalt,
-              passwordHash: draft.passwordHash,
+              passwordSalt: applicationDraft.passwordSalt,
+              passwordHash: applicationDraft.passwordHash,
               status: OwnerApplicationStatus.pending,
               submittedAt: now,
               history: [
@@ -118,7 +153,11 @@ class _OwnerProfileSetupScreenState
       await ref
           .read(authProvider.notifier)
           .loginApplicationStatus(
-            AppUser(name: name, phone: draft.phone, role: UserRole.owner),
+            AppUser(
+              name: name,
+              phone: applicationDraft.phone,
+              role: UserRole.owner,
+            ),
           );
     } on StateError catch (error) {
       if (mounted) setState(() => _error = error.message);
@@ -151,10 +190,31 @@ class _OwnerProfileSetupScreenState
           TextField(
             key: const ValueKey('owner-profile-name'),
             controller: _nameController,
+            readOnly: widget.draft == null,
             textCapitalization: TextCapitalization.words,
             decoration: const InputDecoration(
               labelText: 'Full Name',
               prefixIcon: Icon(Icons.person_outline),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _phoneController,
+            readOnly: true,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(
+              labelText: 'Verified mobile number',
+              prefixIcon: Icon(Icons.phone_android_outlined),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _emailController,
+            readOnly: true,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(
+              labelText: 'Verified email address',
+              prefixIcon: Icon(Icons.email_outlined),
             ),
           ),
           const SizedBox(height: 12),
@@ -218,23 +278,6 @@ class _OwnerProfileSetupScreenState
               _documentPaths.isEmpty
                   ? 'Add verification document'
                   : '${_documentPaths.length} document(s) added',
-            ),
-          ),
-          TextField(
-            enabled: false,
-            decoration: InputDecoration(
-              labelText: 'Email',
-              prefixIcon: const Icon(Icons.email_outlined),
-              hintText: widget.draft.email,
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            enabled: false,
-            decoration: InputDecoration(
-              labelText: 'Phone Number',
-              prefixIcon: const Icon(Icons.phone_outlined),
-              hintText: widget.draft.phone,
             ),
           ),
           if (_error != null) ...[

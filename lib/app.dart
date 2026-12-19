@@ -14,6 +14,7 @@ import 'package:pgpulse/features/auth/auth_flow.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/auth/app_onboarding_screen.dart';
 import 'package:pgpulse/features/auth/owner_pending_approval_screen.dart';
+import 'package:pgpulse/features/auth/owner_profile_setup_screen.dart';
 import 'package:pgpulse/features/owner/owner_shell.dart';
 import 'package:pgpulse/screens/pgpulse_splash_screen.dart';
 import 'package:pgpulse/features/tenant/tenant_shell.dart';
@@ -164,7 +165,10 @@ class HomeForRole extends ConsumerWidget {
 
     return switch (role) {
       UserRole.owner => switch (ref.watch(ownerApplicationStatusProvider)) {
-        OwnerApplicationStatus.approved => const OwnerShell(),
+        OwnerApplicationStatus.approved =>
+          ref.watch(approvedOwnerProfileCompleteProvider)
+              ? const OwnerShell()
+              : const OwnerProfileSetupScreen(),
         _ => const OwnerPendingApprovalScreen(),
       },
       UserRole.tenant => const TenantExperienceGate(),

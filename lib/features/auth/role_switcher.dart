@@ -25,14 +25,14 @@ Future<void> showDemoRoleSwitcher(BuildContext context, WidgetRef ref) {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              kDebugMode ? 'Switch demo role' : 'Switch role',
+              kDebugMode ? 'Switch demo account' : 'Switch account',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 4),
             Text(
               kDebugMode
-                  ? 'Opens that account on this phone. Nothing is sent online.'
-                  : 'Switch between the public roles on this device.',
+                  ? 'Opens an existing trusted demo account. Nothing is sent online.'
+                  : 'Opens an existing account on this device.',
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: AppColors.textMuted),

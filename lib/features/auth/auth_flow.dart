@@ -8,7 +8,7 @@ import 'package:pgpulse/features/auth/otp_screen.dart';
 import 'package:pgpulse/features/auth/owner_enquiry_screen.dart';
 import 'package:pgpulse/features/auth/owner_profile_setup_screen.dart';
 import 'package:pgpulse/features/auth/phone_screen.dart';
-import 'package:pgpulse/features/auth/role_select_screen.dart';
+
 import 'package:pgpulse/features/auth/warden_registration_screen.dart';
 import 'package:pgpulse/features/auth/welcome_screen.dart';
 
@@ -17,7 +17,6 @@ abstract final class AuthRoutes {
   static const onboarding = '/onboarding';
   static const phone = '/phone';
   static const otp = '/otp';
-  static const role = '/role';
   static const ownerProfile = '/owner-profile';
   static const ownerEnquiry = '/owner-enquiry';
   static const wardenRegistration = '/warden-registration';
@@ -32,17 +31,9 @@ abstract final class AuthRoutes {
         String phone => OtpScreen(phone: phone),
         _ => const WelcomeScreen(),
       },
-      role => switch (settings.arguments) {
-        DemoAccountDraft draft => RoleSelectScreen(
-          phone: draft.phone,
-          signup: draft,
-        ),
-        String phone => RoleSelectScreen(phone: phone),
-        _ => const WelcomeScreen(),
-      },
       ownerProfile => switch (settings.arguments) {
         DemoAccountDraft draft => OwnerProfileSetupScreen(draft: draft),
-        _ => const WelcomeScreen(),
+        _ => const OwnerProfileSetupScreen(),
       },
       ownerEnquiry => const OwnerEnquiryScreen(),
       wardenRegistration => switch (settings.arguments) {

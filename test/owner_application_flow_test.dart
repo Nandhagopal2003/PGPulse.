@@ -89,6 +89,19 @@ void main() {
       container.read(ownerApplicationStatusProvider),
       OwnerApplicationStatus.approved,
     );
+    expect(
+      container.read(approvedOwnerProfileCompleteProvider),
+      isFalse,
+    );
+    await preferences.setBool(
+      SessionKeys.ownerProfileComplete(application.ownerId),
+      true,
+    );
+    container.refresh(approvedOwnerProfileCompleteProvider);
+    expect(
+      container.read(approvedOwnerProfileCompleteProvider),
+      isTrue,
+    );
     final pg = container
         .read(ownerPgsProvider)
         .where((item) => item.ownerId == application.ownerId)
@@ -151,6 +164,7 @@ void main() {
       SessionKeys.phone: '9000000021',
       SessionKeys.name: 'Pending Owner',
       SessionKeys.role: 'owner',
+      'owner_profile_complete_v1_9000000021': true,
     });
     final preferences = await SharedPreferences.getInstance();
     final container = ProviderContainer(
