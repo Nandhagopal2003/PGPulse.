@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
+import 'package:pgpulse/core/theme/app_theme.dart';
 import 'package:pgpulse/core/widgets/empty_state.dart';
 import 'package:pgpulse/core/widgets/status_chip.dart';
 import 'package:pgpulse/data/complaint_access.dart';
@@ -12,31 +13,75 @@ import 'package:pgpulse/features/warden/warden_store.dart';
 import 'package:pgpulse/features/warden/warden_style.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-class WardenComplaintsPage extends ConsumerWidget {
+class WardenComplaintsPage extends ConsumerStatefulWidget {
   const WardenComplaintsPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<WardenComplaintsPage> createState() =>
+      _WardenComplaintsPageState();
+}
+
+class _WardenComplaintsPageState extends ConsumerState<WardenComplaintsPage> {
+  ComplaintStatus? _filter;
+
+  @override
+  Widget build(BuildContext context) {
     final user = ref.watch(authProvider);
     final assignment = currentWardenAssignment(ref);
-    final complaints = complaintsForRole(
-      complaints: ref.watch(complaintsProvider),
-      role: user?.role,
-      pgId: assignment?.pgId,
-      wardenId: assignment?.id,
-    )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final complaints = [
+      for (final complaint in complaintsForRole(
+        complaints: ref.watch(complaintsProvider),
+        role: user?.role,
+        pgId: assignment?.pgId,
+        wardenId: assignment?.id,
+      ))
+        if (_filter == null || complaint.status == _filter) complaint,
+    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     final tenants = ref.watch(tenantsProvider);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        const LimitedAccessNote(),
+        Text('Complaints', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 16),
-        const Text(
-          'Complaints',
-          style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              ChoiceChip(
+                label: const Text('All'),
+                selected: _filter == null,
+                showCheckmark: false,
+                onSelected: (_) => setState(() => _filter = null),
+              ),
+              const SizedBox(width: 8),
+              ChoiceChip(
+                label: const Text('Open'),
+                selected: _filter == ComplaintStatus.open,
+                showCheckmark: false,
+                onSelected: (_) =>
+                    setState(() => _filter = ComplaintStatus.open),
+              ),
+              const SizedBox(width: 8),
+              ChoiceChip(
+                label: const Text('In Progress'),
+                selected: _filter == ComplaintStatus.inProgress,
+                showCheckmark: false,
+                onSelected: (_) =>
+                    setState(() => _filter = ComplaintStatus.inProgress),
+              ),
+              const SizedBox(width: 8),
+              ChoiceChip(
+                label: const Text('Resolved'),
+                selected: _filter == ComplaintStatus.resolved,
+                showCheckmark: false,
+                onSelected: (_) =>
+                    setState(() => _filter = ComplaintStatus.resolved),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         if (complaints.isEmpty)
           const EmptyState(
             icon: Icons.report_outlined,
@@ -79,11 +124,7 @@ class _Card extends ConsumerWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.text, width: 1.4),
-      ),
+      decoration: AppDecorations.card,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

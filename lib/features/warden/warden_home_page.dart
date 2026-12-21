@@ -2,9 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
+import 'package:pgpulse/core/theme/app_theme.dart';
 import 'package:pgpulse/core/utils/formatters.dart';
 import 'package:pgpulse/core/widgets/primary_button.dart';
+import 'package:pgpulse/core/widgets/stat_card.dart';
+import 'package:pgpulse/core/widgets/status_chip.dart';
+import 'package:pgpulse/core/widgets/empty_state.dart';
 import 'package:pgpulse/data/models/bed.dart';
+import 'package:pgpulse/data/models/complaint.dart';
+import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/room.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/warden/warden_models.dart';
@@ -23,10 +29,28 @@ class WardenHomePage extends ConsumerWidget {
         .where((item) => item.id == staff?.pgId)
         .firstOrNull;
     final pgName = pg?.name ?? staff?.building ?? 'No assigned PG';
-    final readings = [
-      for (final reading in ref.watch(ebReadingsProvider))
-        if (reading.pgId == staff?.pgId) reading,
-    ]..sort((a, b) => b.savedAt.compareTo(a.savedAt));
+    final beds = [
+      for (final bed in ref.watch(ownerBedsProvider))
+        if (ref
+            .watch(roomsProvider)
+            .any((room) => room.id == bed.roomId && room.pgId == staff?.pgId))
+          bed,
+    ];
+    final vacantBeds = beds
+        .where((bed) => bed.status == BedStatus.vacant)
+        .length;
+    final complaints = [
+      for (final complaint in ref.watch(complaintsProvider))
+        if (complaint.pgId == staff?.pgId &&
+            complaint.status != ComplaintStatus.resolved)
+          complaint,
+    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final pendingRequests = [
+      for (final request in ref.watch(leaveRequestsProvider))
+        if (request.pgId == staff?.pgId &&
+            request.status == LeaveRequestStatus.pending)
+          request,
+    ];
     final today = DateTime.now();
     final log = ref
         .watch(gateLogProvider)
@@ -39,78 +63,109 @@ class WardenHomePage extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
         const LimitedAccessNote(),
-        const SizedBox(height: 16),
-        Text(
-          pgName,
-          style: const TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.w700,
-            color: AppColors.text,
-            height: 1.2,
-          ),
-        ),
+        const SizedBox(height: 12),
+        Text(pgName, style: Theme.of(context).textTheme.headlineMedium),
         if (pg != null) ...[
           const SizedBox(height: 4),
           Text(
             '${pg.area} · ${pg.address}',
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: AppColors.text,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
           ),
         ],
         const SizedBox(height: 4),
         Text(
           'Today · ${formatDate(today)}',
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: AppColors.text,
-          ),
+          style: Theme.of(context).textTheme.titleMedium,
         ),
-        const SizedBox(height: 20),
-        const _SectionTitle('Recent EB readings', 'மின் அளவுகள்'),
-        const SizedBox(height: 8),
-        if (readings.isEmpty)
-          const _EmptyLine('No meter readings yet')
-        else
-          for (final reading in readings.take(3)) ...[
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.text, width: 1.2),
-              ),
-              child: Text(
-                'Room ${reading.roomNumber} · ${reading.units} units · ${reading.status.name}',
-                style: const TextStyle(fontSize: 16),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: StatCard(
+                label: 'Vacant Beds',
+                value: '$vacantBeds',
+                icon: Icons.bed_outlined,
+                color: AppColors.paid,
               ),
             ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: StatCard(
+                label: 'Open Issues',
+                value: '${complaints.length}',
+                icon: Icons.report_outlined,
+                color: AppColors.due,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        StatCard(
+          label: 'Pending Requests',
+          value: '${pendingRequests.length}',
+          icon: Icons.assignment_outlined,
+          color: AppColors.notice,
+        ),
+        const SizedBox(height: 18),
+        Text('Needs Attention', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        if (complaints.isEmpty)
+          const EmptyState(
+            icon: Icons.check_circle_outline,
+            title: 'No urgent issues',
+            message: 'There are no open complaints.',
+          )
+        else
+          for (final complaint in complaints.take(3)) ...[
+            _ComplaintAttentionCard(complaint: complaint),
             const SizedBox(height: 8),
           ],
         const SizedBox(height: 12),
-        const _SectionTitle('Check-ins', 'நுழைவு'),
+        Text("Today's Snapshot", style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
-        if (checkIns.isEmpty)
-          const _EmptyLine('No check-ins today')
-        else
-          for (final event in checkIns) ...[
-            _MoveTile(event: event),
-            const SizedBox(height: 8),
-          ],
-        const SizedBox(height: 12),
-        const _SectionTitle('Check-outs', 'வெளியேற்றம்'),
-        const SizedBox(height: 8),
-        if (checkOuts.isEmpty)
-          const _EmptyLine('No check-outs today')
-        else
-          for (final event in checkOuts) ...[
-            _MoveTile(event: event),
-            const SizedBox(height: 8),
-          ],
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Check-ins\n${checkIns.length}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      for (final event in checkIns.take(2))
+                        Text(
+                          event.personName,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Check-outs\n${checkOuts.length}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      for (final event in checkOuts.take(2))
+                        Text(
+                          event.personName,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
         const SizedBox(height: 16),
         WardenButton(
           english: 'Check-in tenant',
@@ -162,65 +217,64 @@ class WardenHomePage extends ConsumerWidget {
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.english, this.tamil);
+class _ComplaintAttentionCard extends ConsumerWidget {
+  const _ComplaintAttentionCard({required this.complaint});
 
-  final String english;
-  final String tamil;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      '$english · $tamil',
-      style: const TextStyle(
-        fontSize: 22,
-        fontWeight: FontWeight.w700,
-        color: AppColors.text,
-      ),
-    );
-  }
-}
-
-class _EmptyLine extends StatelessWidget {
-  const _EmptyLine(this.text);
-
-  final String text;
+  final Complaint complaint;
 
   @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(fontSize: 18, color: AppColors.text),
-    );
-  }
-}
-
-class _MoveTile extends StatelessWidget {
-  const _MoveTile({required this.event});
-
-  final GateEvent event;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final statusColor = switch (complaint.status) {
+      ComplaintStatus.open => AppColors.due,
+      ComplaintStatus.inProgress => AppColors.notice,
+      ComplaintStatus.resolved => AppColors.paid,
+    };
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.text, width: 1.4),
-      ),
+      padding: const EdgeInsets.all(14),
+      decoration: AppDecorations.card,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            event.personName,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  complaint.title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              StatusChip(label: complaint.status.label, color: statusColor),
+            ],
           ),
           const SizedBox(height: 4),
           Text(
-            'Room ${event.roomNumber} · ${formatTime(event.at)}',
-            style: const TextStyle(fontSize: 18, color: AppColors.text),
+            '${complaint.tenantName} · Room ${complaint.roomNumber}',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              if (complaint.status == ComplaintStatus.open)
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => ref
+                        .read(complaintsProvider.notifier)
+                        .setStatus(complaint.id, ComplaintStatus.inProgress),
+                    child: const Text('Start'),
+                  ),
+                )
+              else
+                const Expanded(child: SizedBox()),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => ref
+                      .read(complaintsProvider.notifier)
+                      .setStatus(complaint.id, ComplaintStatus.resolved),
+                  child: const Text('Resolve'),
+                ),
+              ),
+            ],
           ),
         ],
       ),

@@ -116,6 +116,9 @@ class _OwnerProfileSetupScreenState
           throw StateError('Could not save the Owner profile.');
         }
         ref.invalidate(approvedOwnerProfileCompleteProvider);
+        if (mounted && Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        }
         return;
       }
       final applicationDraft = draft;

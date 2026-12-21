@@ -13,13 +13,14 @@ import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/owner/eb_calculator_page.dart';
 import 'package:pgpulse/features/owner/reminder_sheet.dart';
 
-enum _RentFilter { all, paid, pending }
+enum _RentFilter { all, paid, pending, overdue }
 
 extension on _RentFilter {
   String get label => switch (this) {
     _RentFilter.all => 'All',
     _RentFilter.paid => 'Paid',
     _RentFilter.pending => 'Pending',
+    _RentFilter.overdue => 'Overdue',
   };
 }
 
@@ -83,7 +84,7 @@ class _RentPageState extends ConsumerState<RentPage> {
             );
           },
           icon: const Icon(Icons.bolt_outlined),
-          label: const Text('EB calculator'),
+          label: const Text('EB Split'),
         ),
         const SizedBox(height: 16),
         Wrap(
@@ -155,6 +156,7 @@ class _RentPageState extends ConsumerState<RentPage> {
       _RentFilter.all => true,
       _RentFilter.paid => row.status == RentCollectionStatus.paid,
       _RentFilter.pending => row.status != RentCollectionStatus.paid,
+      _RentFilter.overdue => row.status == RentCollectionStatus.dueOn25,
     };
   }
 
@@ -481,7 +483,12 @@ class _RentCard extends StatelessWidget {
               onPressed: onMarkPaid,
               child: const Text('Mark as paid'),
             ),
-            TextButton(onPressed: onRemind, child: const Text('Send reminder')),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: onRemind,
+              icon: const Icon(Icons.notifications_active_outlined, size: 18),
+              label: const Text('Remind'),
+            ),
           ],
         ],
       ),

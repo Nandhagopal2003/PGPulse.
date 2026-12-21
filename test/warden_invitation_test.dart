@@ -173,7 +173,7 @@ void main() {
     await tester.tap(find.text('Ramesh'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Profile').last);
+    await tester.tap(find.byTooltip('Profile'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Add Warden'));
     await tester.tap(find.text('Add Warden'));
@@ -219,7 +219,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ramesh'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Profile').last);
+    await tester.tap(find.byTooltip('Profile'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Wardens'));
     expect(find.text('Raja Kumar'), findsOneWidget);
@@ -228,7 +228,18 @@ void main() {
 }
 
 Future<void> _logout(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Log out'));
+  final directLogOut = find.text('Log out');
+  if (directLogOut.evaluate().isEmpty) {
+    final profile = find.byTooltip('Profile');
+    if (profile.evaluate().isEmpty) {
+      await tester.tap(find.text('Profile').last);
+      await tester.pumpAndSettle();
+    } else {
+      await tester.tap(profile.first);
+      await tester.pumpAndSettle();
+    }
+  }
+  await tester.tap(find.text('Log out').last);
   await tester.pumpAndSettle();
   await tester.tap(find.widgetWithText(TextButton, 'Log out'));
   await tester.pumpAndSettle();

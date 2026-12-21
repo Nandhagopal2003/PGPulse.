@@ -89,19 +89,13 @@ void main() {
       container.read(ownerApplicationStatusProvider),
       OwnerApplicationStatus.approved,
     );
-    expect(
-      container.read(approvedOwnerProfileCompleteProvider),
-      isFalse,
-    );
+    expect(container.read(approvedOwnerProfileCompleteProvider), isFalse);
     await preferences.setBool(
       SessionKeys.ownerProfileComplete(application.ownerId),
       true,
     );
     container.refresh(approvedOwnerProfileCompleteProvider);
-    expect(
-      container.read(approvedOwnerProfileCompleteProvider),
-      isTrue,
-    );
+    expect(container.read(approvedOwnerProfileCompleteProvider), isTrue);
     final pg = container
         .read(ownerPgsProvider)
         .where((item) => item.ownerId == application.ownerId)
@@ -215,6 +209,6 @@ void main() {
               .single,
         );
     await tester.pumpAndSettle();
-    expect(find.text('Hello, Pending Owner'), findsOneWidget);
+    expect(find.text('Widget PG'), findsOneWidget);
   });
 }

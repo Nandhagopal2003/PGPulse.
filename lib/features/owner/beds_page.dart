@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pgpulse/core/constants/app_constants.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/theme/app_theme.dart';
-import 'package:pgpulse/core/widgets/empty_state.dart';
-import 'package:pgpulse/core/widgets/stat_card.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/pg.dart';
 import 'package:pgpulse/data/models/bed.dart';
@@ -32,7 +30,6 @@ class _BedsPageState extends ConsumerState<BedsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final user = ref.watch(authProvider);
     final pg = ref.watch(currentOwnerPgProvider);
     final allRooms = ref
         .watch(roomsProvider)
@@ -45,131 +42,133 @@ class _BedsPageState extends ConsumerState<BedsPage> {
         .toList();
     final rooms = allRooms.where((room) => room.floor == _floor).toList()
       ..sort((a, b) => a.number.compareTo(b.number));
-    final total = beds.length;
-    final vacant = beds.where((bed) => bed.status == BedStatus.vacant).length;
-    final occupied = total - vacant;
-    final due = beds.where((bed) => bed.status == BedStatus.due).length;
-
-    return RefreshIndicator(
-      color: AppColors.primary,
-      onRefresh: _refresh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          Text(
-            'Hello, ${user?.name ?? 'Owner'}',
-            style: Theme.of(context).textTheme.headlineMedium,
-          ),
-          const SizedBox(height: 16),
-          Text(pg.name, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                pg.area,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
-              ),
-              const _VerifiedBadge(),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: StatCard(
-                  label: 'Total beds',
-                  value: '$total',
-                  icon: Icons.bed_outlined,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: StatCard(
-                  label: 'Occupied',
-                  value: '$occupied',
-                  icon: Icons.person_outline,
-                  color: AppColors.paid,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: StatCard(
-                  label: 'Vacant',
-                  value: '$vacant',
-                  icon: Icons.door_front_door_outlined,
-                  color: AppColors.vacant,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: StatCard(
-                  label: 'Due',
-                  value: '$due',
-                  icon: Icons.schedule,
-                  color: AppColors.due,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          _VacantBanner(count: vacant),
-          const SizedBox(height: 16),
-          const _Legend(),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _FloorTabs(
-                  floors: pg.floors,
-                  selected: _floor,
-                  onChanged: (floor) => setState(() => _floor = floor),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filledTonal(
-                tooltip: 'Add room',
-                onPressed: () => _editRoom(context, pg),
-                icon: const Icon(Icons.add),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (rooms.isEmpty)
-            const EmptyState(
-              icon: Icons.meeting_room_outlined,
-              title: 'No rooms on this floor',
-              message: 'Add a room to start assigning beds and tenants.',
-            )
-          else
-            Column(
-              key: ValueKey('$_floor-$_refreshTick'),
-              children: [
-                for (final room in rooms) ...[
-                  _RoomCard(
-                    room: room,
-                    beds: [
-                      for (final bed in beds)
-                        if (bed.roomId == room.id) bed,
-                    ]..sort((a, b) => a.code.compareTo(b.code)),
-                    onEdit: () => _editRoom(context, pg, room: room),
-                    onDelete: () => _deleteRoom(context, room),
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: AppColors.paid,
+        foregroundColor: Colors.white,
+        tooltip: 'Add room',
+        onPressed: () => _editRoom(context, pg),
+        child: const Icon(Icons.add),
+      ),
+      body: RefreshIndicator(
+        color: AppColors.primary,
+        onRefresh: _refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: AppDecorations.card,
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      _initials(pg.name),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          pg.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${pg.area} · ${pg.floors} ${pg.floors == 1 ? 'floor' : 'floors'}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    onPressed: () => _addFloor(context, pg),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Floor'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(104, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
+                  ),
                 ],
-              ],
-            ).animate().fadeIn(duration: 220.ms).slideY(begin: 0.03, end: 0),
-        ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            const _Legend(),
+            const SizedBox(height: 16),
+            _FloorTabs(
+              floors: pg.floors,
+              selected: _floor,
+              onChanged: (floor) => setState(() => _floor = floor),
+            ),
+            const SizedBox(height: 16),
+            if (rooms.isEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 32,
+                  horizontal: 16,
+                ),
+                decoration: AppDecorations.card,
+                child: Column(
+                  children: [
+                    const Icon(
+                      Icons.meeting_room_outlined,
+                      size: 48,
+                      color: AppColors.textMuted,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'No Rooms are there!',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: () => _editRoom(context, pg),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add Rooms'),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Column(
+                key: ValueKey('$_floor-$_refreshTick'),
+                children: [
+                  for (final room in rooms) ...[
+                    _RoomCard(
+                      room: room,
+                      beds: [
+                        for (final bed in beds)
+                          if (bed.roomId == room.id) bed,
+                      ]..sort((a, b) => a.code.compareTo(b.code)),
+                      onEdit: () => _editRoom(context, pg, room: room),
+                      onDelete: () => _deleteRoom(context, room),
+                      onAddBed: () => _addBed(context, pg, room),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                ],
+              ).animate().fadeIn(duration: 220.ms).slideY(begin: 0.03, end: 0),
+          ],
+        ),
       ),
     );
   }
@@ -177,8 +176,12 @@ class _BedsPageState extends ConsumerState<BedsPage> {
   Future<void> _editRoom(BuildContext context, Pg pg, {Room? room}) async {
     final result = await showDialog<Room>(
       context: context,
-      builder: (context) =>
-          _RoomEditorDialog(pgId: pg.id, floors: pg.floors, room: room),
+      builder: (context) => _RoomEditorDialog(
+        pgId: pg.id,
+        floors: pg.floors,
+        initialFloor: _floor,
+        room: room,
+      ),
     );
     if (result == null || !context.mounted) {
       return;
@@ -187,6 +190,9 @@ class _BedsPageState extends ConsumerState<BedsPage> {
     final saved = room == null
         ? ref.read(roomsProvider.notifier).addRoom(result)
         : ref.read(roomsProvider.notifier).updateRoom(result);
+    final error = room == null
+        ? ref.read(roomsProvider.notifier).validateRoom(result)
+        : null;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -194,10 +200,58 @@ class _BedsPageState extends ConsumerState<BedsPage> {
               ? room == null
                     ? 'Room ${result.number} added.'
                     : 'Room ${result.number} updated.'
-              : 'Unable to save. Check the room number and occupied beds.',
+              : error ?? 'Unable to save. Check the occupied beds.',
         ),
       ),
     );
+  }
+
+  Future<void> _addFloor(BuildContext context, Pg pg) async {
+    final nextFloor = pg.floors + 1;
+    final updated = pg.copyWith(floors: nextFloor);
+    final saved = ref.read(ownerPgsProvider.notifier).update(updated);
+    if (!context.mounted) return;
+    if (saved) {
+      setState(() => _floor = nextFloor);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Floor $nextFloor added.')));
+    } else {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Unable to add the floor.')));
+    }
+  }
+
+  void _addBed(BuildContext context, Pg pg, Room room) {
+    final roomBeds = ref
+        .read(ownerBedsProvider)
+        .where((bed) => bed.roomId == room.id)
+        .toList();
+    if (roomBeds.length >= 4) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('A room can have up to 4 beds.')),
+      );
+      return;
+    }
+    final usedCodes = roomBeds.map((bed) => bed.code).toSet();
+    String code = '';
+    for (var index = 0; index < 26; index++) {
+      final candidate = String.fromCharCode(65 + index);
+      if (!usedCodes.contains(candidate)) {
+        code = candidate;
+        break;
+      }
+    }
+    if (code.isEmpty) return;
+    ref.read(ownerBedsProvider.notifier).addBeds([
+      Bed(
+        id: '${room.id}$code',
+        roomId: room.id,
+        code: code,
+        status: BedStatus.vacant,
+      ),
+    ]);
   }
 
   Future<void> _deleteRoom(BuildContext context, Room room) async {
@@ -236,85 +290,21 @@ class _BedsPageState extends ConsumerState<BedsPage> {
   }
 }
 
-class _VerifiedBadge extends StatelessWidget {
-  const _VerifiedBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: AppColors.paid.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.verified, size: 14, color: AppColors.paid),
-          SizedBox(width: 4),
-          Text(
-            'Admin Verified',
-            style: TextStyle(
-              color: AppColors.paid,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
+String _initials(String name) {
+  final words = name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((word) => word.isNotEmpty)
+      .toList();
+  if (words.isEmpty) {
+    return 'PG';
   }
-}
-
-class _VacantBanner extends StatelessWidget {
-  const _VacantBanner({required this.count});
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final label = count == 1
-        ? '1 bed is vacant and visible to tenants'
-        : '$count beds are vacant and visible to tenants';
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          const _LiveDot(),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
-          ),
-        ],
-      ),
-    );
+  if (words.length == 1) {
+    return words.first
+        .substring(0, words.first.length > 2 ? 2 : words.first.length)
+        .toUpperCase();
   }
-}
-
-class _LiveDot extends StatelessWidget {
-  const _LiveDot();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 10,
-      height: 10,
-      decoration: BoxDecoration(
-        color: AppColors.paid,
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.paid.withValues(alpha: 0.45),
-            blurRadius: 6,
-          ),
-        ],
-      ),
-    );
-  }
+  return '${words.first[0]}${words.last[0]}'.toUpperCase();
 }
 
 class _Legend extends StatelessWidget {
@@ -326,34 +316,58 @@ class _Legend extends StatelessWidget {
       spacing: 12,
       runSpacing: 8,
       children: [
-        _LegendItem(color: AppColors.paid, label: 'Paid'),
-        _LegendItem(color: AppColors.vacant, label: 'Vacant'),
-        _LegendItem(color: AppColors.due, label: 'Due on 25th'),
-        _LegendItem(color: AppColors.notice, label: 'Notice period'),
+        _LegendItem(
+          color: AppColors.border,
+          label: 'Available',
+          outlined: true,
+        ),
+        _LegendItem(color: AppColors.paid, label: 'Occupied'),
+        _LegendItem(
+          color: AppColors.primary,
+          label: 'Reserved',
+          calendar: true,
+        ),
+        _LegendItem(color: AppColors.due, label: 'Overdue'),
       ],
     );
   }
 }
 
 class _LegendItem extends StatelessWidget {
-  const _LegendItem({required this.color, required this.label});
+  const _LegendItem({
+    required this.color,
+    required this.label,
+    this.outlined = false,
+    this.calendar = false,
+  });
 
   final Color color;
   final String label;
+  final bool outlined;
+  final bool calendar;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(3),
-          ),
-        ),
+        calendar
+            ? const Icon(
+                Icons.calendar_today,
+                size: 14,
+                color: AppColors.primary,
+              )
+            : Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(3),
+                  border: outlined
+                      ? Border.all(color: AppColors.textMuted)
+                      : null,
+                ),
+              ),
         const SizedBox(width: 6),
         Text(label, style: Theme.of(context).textTheme.bodySmall),
       ],
@@ -374,39 +388,45 @@ class _FloorTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        for (var floor = 1; floor <= floors; floor++) ...[
-          if (floor > 1) const SizedBox(width: 8),
-          Expanded(
-            child: Material(
-              color: floor == selected ? AppColors.primary : Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              child: InkWell(
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (var floor = 1; floor <= floors; floor++) ...[
+            if (floor > 1) const SizedBox(width: 8),
+            SizedBox(
+              width: 108,
+              child: Material(
+                color: floor == selected ? AppColors.primary : Colors.white,
                 borderRadius: BorderRadius.circular(12),
-                onTap: () => onChanged(floor),
-                child: Container(
-                  height: 40,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: floor == selected
-                        ? null
-                        : Border.all(color: AppColors.border),
-                  ),
-                  child: Text(
-                    'Floor $floor',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: floor == selected ? Colors.white : AppColors.text,
-                      fontWeight: FontWeight.w600,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => onChanged(floor),
+                  child: Container(
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: floor == selected
+                          ? null
+                          : Border.all(color: AppColors.border),
+                    ),
+                    child: Text(
+                      'Floor $floor',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: floor == selected
+                            ? Colors.white
+                            : AppColors.text,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -417,12 +437,14 @@ class _RoomCard extends StatelessWidget {
     required this.beds,
     required this.onEdit,
     required this.onDelete,
+    required this.onAddBed,
   });
 
   final Room room;
   final List<Bed> beds;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final VoidCallback onAddBed;
 
   @override
   Widget build(BuildContext context) {
@@ -434,21 +456,40 @@ class _RoomCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(
-                'Room ${room.number}',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const Spacer(),
-              Flexible(
-                child: Text(
-                  room.sharing.cardLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Room ${room.number}',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${room.sharing.cardLabel} · ${room.ac ? 'AC' : 'Non-AC'}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              _AcBadge(ac: room.ac),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '${beds.where((bed) => bed.status == BedStatus.vacant).length} vacant',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
               PopupMenuButton<String>(
                 tooltip: 'Room actions',
                 onSelected: (action) {
@@ -466,13 +507,45 @@ class _RoomCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              for (var i = 0; i < beds.length; i++) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(child: _BedTile(bed: beds[i])),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (var i = 0; i < beds.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  SizedBox(width: 76, child: _BedTile(bed: beds[i])),
+                ],
+                const SizedBox(width: 8),
+                if (beds.length < 4)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: onAddBed,
+                    child: Container(
+                      width: 76,
+                      height: 76,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.add, color: Colors.white),
+                          Text(
+                            'Add bed',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
               ],
-            ],
+            ),
           ),
         ],
       ),
@@ -484,11 +557,13 @@ class _RoomEditorDialog extends StatefulWidget {
   const _RoomEditorDialog({
     required this.pgId,
     required this.floors,
+    required this.initialFloor,
     this.room,
   });
 
   final String pgId;
   final int floors;
+  final int initialFloor;
   final Room? room;
 
   @override
@@ -506,7 +581,7 @@ class _RoomEditorDialogState extends State<_RoomEditorDialog> {
   void initState() {
     super.initState();
     _number = TextEditingController(text: widget.room?.number);
-    _floor = widget.room?.floor ?? 1;
+    _floor = widget.room?.floor ?? widget.initialFloor;
     _sharing = widget.room?.sharing ?? SharingType.three;
     _ac = widget.room?.ac ?? false;
   }
@@ -519,19 +594,13 @@ class _RoomEditorDialogState extends State<_RoomEditorDialog> {
 
   void _save() {
     final number = _number.text.trim();
-    if (!RegExp(r'^\d{3}$').hasMatch(number) || !number.startsWith('$_floor')) {
-      setState(
-        () => _error = 'Use a 3-digit room number starting with its floor.',
-      );
+    if (!RegExp(r'^\d{3}$').hasMatch(number)) {
+      setState(() => _error = 'Use a 3-digit room number.');
       return;
     }
     Navigator.of(context).pop(
       Room(
-        id:
-            widget.room?.id ??
-            (widget.pgId == AppConstants.ownerPgId
-                ? number
-                : '${widget.pgId}_$number'),
+        id: widget.room?.id ?? '${widget.pgId}_$number',
         pgId: widget.room?.pgId ?? widget.pgId,
         floor: _floor,
         number: number,
@@ -548,17 +617,25 @@ class _RoomEditorDialogState extends State<_RoomEditorDialog> {
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             TextField(
               controller: _number,
               enabled: widget.room == null,
               keyboardType: TextInputType.number,
               maxLength: 3,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(
                 labelText: 'Room number',
+                hintText: '3-digit room number',
                 counterText: '',
               ),
               onChanged: (_) => setState(() => _error = null),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Use a 3-digit room number.',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<int>(
@@ -580,18 +657,26 @@ class _RoomEditorDialogState extends State<_RoomEditorDialog> {
                   : null,
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<SharingType>(
-              value: _sharing,
-              decoration: const InputDecoration(labelText: 'Sharing'),
-              items: [
+            Text(
+              'Room capacity',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
                 for (final sharing in SharingType.values)
-                  DropdownMenuItem(value: sharing, child: Text(sharing.label)),
+                  ChoiceChip(
+                    label: Text(sharing.label),
+                    selected: _sharing == sharing,
+                    onSelected: (selected) {
+                      if (selected) {
+                        setState(() => _sharing = sharing);
+                      }
+                    },
+                  ),
               ],
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() => _sharing = value);
-                }
-              },
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -621,79 +706,52 @@ class _RoomEditorDialogState extends State<_RoomEditorDialog> {
   }
 }
 
-class _AcBadge extends StatelessWidget {
-  const _AcBadge({required this.ac});
-
-  final bool ac;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: ac
-            ? AppColors.accent.withValues(alpha: 0.2)
-            : const Color(0xFFF1F5F9),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        ac ? 'AC' : 'Non-AC',
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: ac ? const Color(0xFF92400E) : AppColors.textMuted,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
-
-class _BedTile extends StatelessWidget {
+class _BedTile extends ConsumerWidget {
   const _BedTile({required this.bed});
 
   final Bed bed;
 
   @override
-  Widget build(BuildContext context) {
-    final color = switch (bed.status) {
-      BedStatus.paid => AppColors.paid,
-      BedStatus.due => AppColors.due,
-      BedStatus.notice => AppColors.notice,
-      BedStatus.vacant => AppColors.vacant,
-    };
-    final foreground = bed.status == BedStatus.notice
-        ? const Color(0xFF713F12)
-        : Colors.white;
-    final short = switch (bed.status) {
-      BedStatus.paid => 'Paid',
-      BedStatus.due => 'Due',
-      BedStatus.notice => 'Notice',
-      BedStatus.vacant => 'Vacant',
-    };
+  Widget build(BuildContext context, WidgetRef ref) {
+    final vacant = bed.status == BedStatus.vacant;
+    final tenant = bed.tenantId == null
+        ? null
+        : ref
+              .watch(tenantsProvider)
+              .where((item) => item.id == bed.tenantId)
+              .firstOrNull;
+    final tenantName = tenant?.name.split(' ').first;
 
     return Material(
-      color: color,
+      color: vacant ? Colors.white : AppColors.paid,
       borderRadius: BorderRadius.circular(12),
+      elevation: 0,
       child: InkWell(
         key: ValueKey('bed-${bed.id}'),
         borderRadius: BorderRadius.circular(12),
         onTap: () => showBedSheet(context, bed.id),
-        child: SizedBox(
+        child: Container(
           height: 64,
+          decoration: vacant
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border),
+                )
+              : null,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
-                bed.code,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(color: foreground),
+              Icon(
+                Icons.bed,
+                size: 22,
+                color: vacant ? AppColors.textMuted : Colors.white,
               ),
               Text(
-                short,
+                vacant ? bed.code : (tenantName ?? bed.code),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: foreground,
+                  color: vacant ? AppColors.textMuted : Colors.white,
                   fontSize: 11,
                 ),
               ),

@@ -37,6 +37,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     final user = ref.watch(authProvider);
     final pg = ref.watch(currentOwnerPgProvider);
     final pgs = ref.watch(currentOwnerPgsProvider);
+    final pgValue = pgs.any((building) => building.id == pg.id) ? pg.id : null;
     final plan = ref.watch(planProvider);
     final staff = ref.watch(staffProvider);
     final invitations = ref.watch(wardenInvitationsProvider);
@@ -51,248 +52,256 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         .where((bed) => bed.status != BedStatus.vacant)
         .length;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      children: [
-        Center(
-          child: GestureDetector(
-            onLongPress: kDebugMode
-                ? () => showDemoRoleSwitcher(context, ref)
-                : null,
-            child: const _Logo(),
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profile')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          Center(
+            child: GestureDetector(
+              onLongPress: kDebugMode
+                  ? () => showDemoRoleSwitcher(context, ref)
+                  : null,
+              child: const _Logo(),
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          user?.name ?? 'Owner',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
-        if (kDebugMode)
+          const SizedBox(height: 8),
           Text(
-            'Long-press the logo to switch the demo account.',
+            user?.name ?? 'Owner',
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall,
+            style: Theme.of(context).textTheme.headlineMedium,
           ),
-        const SizedBox(height: 16),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: AppDecorations.card,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Your PG buildings',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 4),
-              DropdownButtonFormField<String>(
-                value: pg.id,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Active building'),
-                items: [
-                  for (final building in pgs)
-                    DropdownMenuItem(
-                      value: building.id,
-                      child: Text(
-                        building.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+          if (kDebugMode)
+            Text(
+              'Long-press the logo to switch the demo account.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: AppDecorations.card,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Your PG buildings',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 4),
+                DropdownButtonFormField<String>(
+                  value: pgValue,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Active building',
+                  ),
+                  items: [
+                    for (final building in pgs)
+                      DropdownMenuItem(
+                        value: building.id,
+                        child: Text(
+                          building.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    ),
-                ],
-                onChanged: (id) {
-                  if (id != null) {
-                    ref.read(selectedOwnerPgIdProvider.notifier).select(id);
-                  }
-                },
-              ),
-              const SizedBox(height: 8),
-              Text(pg.name, style: Theme.of(context).textTheme.titleMedium),
-              Text(pg.address, style: Theme.of(context).textTheme.bodyMedium),
-              const SizedBox(height: 4),
-              Text(
-                '${pg.area} · ${pg.floors} floors · $occupied of ${pg.totalBeds} beds filled',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () => _editPg(context, pg, isNew: false),
-                    icon: const Icon(Icons.edit_outlined),
-                    label: const Text('Edit PG'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () => _editPg(context, pg, isNew: true),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add PG'),
-                  ),
-                  if (pgs.length > 1)
-                    IconButton(
-                      tooltip: 'Remove active PG',
-                      onPressed: () => _removePg(context, pg),
-                      icon: const Icon(Icons.delete_outline),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: AppDecorations.card,
-          child: Row(
-            children: [
-              const Icon(
-                Icons.account_balance_outlined,
-                color: AppColors.primary,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  ],
+                  onChanged: (id) {
+                    if (id != null) {
+                      ref.read(selectedOwnerPgIdProvider.notifier).select(id);
+                    }
+                  },
+                ),
+                const SizedBox(height: 8),
+                Text(pg.name, style: Theme.of(context).textTheme.titleMedium),
+                Text(pg.address, style: Theme.of(context).textTheme.bodyMedium),
+                const SizedBox(height: 4),
+                Text(
+                  '${pg.area} · ${pg.floors} floors · $occupied of ${pg.totalBeds} beds filled',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    Text(
-                      'UPI ID',
-                      style: Theme.of(context).textTheme.bodySmall,
+                    OutlinedButton.icon(
+                      onPressed: () => _editPg(context, pg, isNew: false),
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text('Edit PG'),
                     ),
-                    Text(
-                      AppConstants.ownerUpiId,
-                      style: Theme.of(context).textTheme.titleMedium,
+                    OutlinedButton.icon(
+                      onPressed: () => _editPg(context, pg, isNew: true),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add PG'),
                     ),
+                    if (pgs.length > 1)
+                      IconButton(
+                        tooltip: 'Remove active PG',
+                        onPressed: () => _removePg(context, pg),
+                        icon: const Icon(Icons.delete_outline),
+                      ),
                   ],
                 ),
-              ),
-              IconButton(
-                tooltip: 'Copy UPI ID',
-                onPressed: () async {
-                  await Clipboard.setData(
-                    const ClipboardData(text: AppConstants.ownerUpiId),
-                  );
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('UPI ID copied.')),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: AppDecorations.card,
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.account_balance_outlined,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'UPI ID',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      Text(
+                        AppConstants.ownerUpiId,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Copy UPI ID',
+                  onPressed: () async {
+                    await Clipboard.setData(
+                      const ClipboardData(text: AppConstants.ownerUpiId),
                     );
-                  }
-                },
-                icon: const Icon(Icons.copy, size: 20),
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('UPI ID copied.')),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.copy, size: 20),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _PlanCard(
+            pro: plan == PgPlan.pro,
+            onUpgrade: () => _upgrade(context),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Wardens',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () => _addWarden(context),
+                icon: const Icon(Icons.person_add_alt),
+                label: const Text('Add Warden'),
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 12),
-        _PlanCard(pro: plan == PgPlan.pro, onUpgrade: () => _upgrade(context)),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Wardens',
-                style: Theme.of(context).textTheme.titleLarge,
+          if (staff.isEmpty)
+            const EmptyState(
+              icon: Icons.badge_outlined,
+              title: 'No wardens',
+              message: 'Invite a Warden to register for an assigned PG.',
+            )
+          else
+            for (final member in staff) ...[
+              _StaffTile(
+                member: member,
+                invitationStatus: invitations
+                    .where(
+                      (item) =>
+                          item.phone == member.phone &&
+                          item.email == member.email,
+                    )
+                    .firstOrNull
+                    ?.effectiveStatus,
+                building:
+                    pgs
+                        .where((building) => building.id == member.pgId)
+                        .firstOrNull
+                        ?.name ??
+                    member.building,
+                onEdit: () => _editStaff(context, member),
+                onDeactivate: () => _deactivateStaff(context, member),
+                onDelete: () => _removeStaff(context, member),
               ),
-            ),
-            TextButton.icon(
-              onPressed: () => _addWarden(context),
-              icon: const Icon(Icons.person_add_alt),
-              label: const Text('Add Warden'),
-            ),
-          ],
-        ),
-        if (staff.isEmpty)
-          const EmptyState(
-            icon: Icons.badge_outlined,
-            title: 'No wardens',
-            message: 'Invite a Warden to register for an assigned PG.',
-          )
-        else
-          for (final member in staff) ...[
-            _StaffTile(
-              member: member,
-              invitationStatus: invitations
-                  .where(
-                    (item) =>
-                        item.phone == member.phone &&
-                        item.email == member.email,
-                  )
-                  .firstOrNull
-                  ?.effectiveStatus,
-              building:
-                  pgs
-                      .where((building) => building.id == member.pgId)
-                      .firstOrNull
-                      ?.name ??
-                  member.building,
-              onEdit: () => _editStaff(context, member),
-              onDeactivate: () => _deactivateStaff(context, member),
-              onDelete: () => _removeStaff(context, member),
-            ),
-            const SizedBox(height: 8),
-          ],
-        const SizedBox(height: 16),
-        Text('Settings', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 8),
-        _SettingsCard(
-          children: [
-            SwitchListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-              title: const Text('Rent reminders'),
-              subtitle: const Text('On this phone only'),
-              value: _notifications,
-              onChanged: (value) => setState(() => _notifications = value),
-            ),
-            ListTile(
-              title: const Text('Language'),
-              subtitle: const Text('English and Tamil reminders'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _info(
-                context,
-                'Language',
-                'Reminder previews can be switched between English and Tamil before they open WhatsApp.',
+              const SizedBox(height: 8),
+            ],
+          const SizedBox(height: 16),
+          Text('Settings', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          _SettingsCard(
+            children: [
+              SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                title: const Text('Rent reminders'),
+                subtitle: const Text('On this phone only'),
+                value: _notifications,
+                onChanged: (value) => setState(() => _notifications = value),
               ),
-            ),
-            ListTile(
-              title: const Text('Help'),
-              subtitle: const Text('Demo works fully offline'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _info(
-                context,
-                'Help',
-                'PGPulse on this phone uses saved demo data. No internet is required.',
+              ListTile(
+                title: const Text('Language'),
+                subtitle: const Text('English and Tamil reminders'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _info(
+                  context,
+                  'Language',
+                  'Reminder previews can be switched between English and Tamil before they open WhatsApp.',
+                ),
               ),
-            ),
-            ListTile(
-              title: const Text('About'),
-              subtitle: const Text('PGPulse for Chennai PGs'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _info(
-                context,
-                'About PGPulse',
-                'A PG management demo for owners in Chennai. Free plan covers one building of up to 30 beds.',
+              ListTile(
+                title: const Text('Help'),
+                subtitle: const Text('Demo works fully offline'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _info(
+                  context,
+                  'Help',
+                  'PGPulse on this phone uses saved demo data. No internet is required.',
+                ),
               ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.restart_alt),
-              title: const Text('Reset demo data'),
-              subtitle: const Text(
-                'Clear local records and return to sample data',
+              ListTile(
+                title: const Text('About'),
+                subtitle: const Text('PGPulse for Chennai PGs'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _info(
+                  context,
+                  'About PGPulse',
+                  'A PG management demo for owners in Chennai. Add rooms and beds without a 30-bed limit.',
+                ),
               ),
-              onTap: () => _resetDemoData(context),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        OutlinedButton.icon(
-          onPressed: () => confirmAndLogout(context, ref),
-          style: OutlinedButton.styleFrom(foregroundColor: AppColors.vacant),
-          icon: const Icon(Icons.logout),
-          label: const Text('Log out'),
-        ),
-      ],
+              ListTile(
+                leading: const Icon(Icons.restart_alt),
+                title: const Text('Reset demo data'),
+                subtitle: const Text(
+                  'Clear local records and return to sample data',
+                ),
+                onTap: () => _resetDemoData(context),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: () => confirmAndLogout(context, ref),
+            style: OutlinedButton.styleFrom(foregroundColor: AppColors.vacant),
+            icon: const Icon(Icons.logout),
+            label: const Text('Log out'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -670,7 +679,7 @@ class _PlanCard extends StatelessWidget {
           Text(
             pro
                 ? 'Multi-building tools are unlocked in this demo.'
-                : 'Up to 30 beds in one building.',
+                : 'Unlimited rooms and beds.',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           if (!pro) ...[

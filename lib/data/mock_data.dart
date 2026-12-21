@@ -8,7 +8,7 @@ import 'package:pgpulse/data/models/pg.dart';
 import 'package:pgpulse/data/models/room.dart';
 import 'package:pgpulse/data/models/tenant.dart';
 
-/// Sri Balaji Men's PG, Ambattur: 30 beds across 3 floors.
+/// Sri Balaji Men's PG, Ambattur.
 /// 18 paid, 4 due on 25 Nov 2026, 3 on notice, 5 vacant.
 abstract final class MockData {
   static const ownerPg = Pg(

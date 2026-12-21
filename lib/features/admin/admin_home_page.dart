@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/utils/formatters.dart';
 import 'package:pgpulse/core/widgets/empty_state.dart';
-import 'package:pgpulse/core/widgets/demo_only_notice.dart';
 import 'package:pgpulse/core/widgets/status_chip.dart';
+import 'package:pgpulse/core/widgets/stat_card.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/pg_listing.dart';
+import 'package:pgpulse/data/models/owner_application.dart';
+import 'package:pgpulse/data/models/rent_ledger.dart';
 import 'package:pgpulse/data/providers.dart';
 
 class AdminHomePage extends ConsumerWidget {
@@ -14,243 +16,156 @@ class AdminHomePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pending = ref
-        .watch(pgListingsProvider)
-        .where((listing) => listing.status == PgListingStatus.pending)
+    final listings = ref.watch(pgListingsProvider);
+    final live = listings
+        .where((listing) => listing.status == PgListingStatus.live)
         .toList();
+    final tenants = ref.watch(tenantsProvider).where((tenant) => !tenant.left);
+    final applications = ref.watch(ownerApplicationsProvider);
+    final pendingApplications = applications
+        .where(
+          (application) => application.status == OwnerApplicationStatus.pending,
+        )
+        .length;
+    final areas = <String, int>{};
+    for (final listing in live) {
+      areas.update(listing.pg.area, (value) => value + 1, ifAbsent: () => 1);
+    }
+    final topAreas = areas.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        const DemoOnlyNotice(
-          message:
-              'Demo-only admin controls. Listing decisions are stored on this phone and are not secure authorization.',
-        ),
-        const SizedBox(height: 12),
         Text(
-          'Verification queue',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Review new PGs before they appear in tenant Explore.',
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
+          'PGPulse Admin',
+          style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 16),
-        if (pending.isEmpty)
+        GridView.count(
+          crossAxisCount: 2,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1.12,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          children: [
+            StatCard(
+              label: 'Total PGs',
+              value: '${live.length}',
+              icon: Icons.apartment_outlined,
+              color: AppColors.primary,
+            ),
+            StatCard(
+              label: 'Active Tenants',
+              value: '${tenants.length}',
+              icon: Icons.people_outline,
+              color: AppColors.paid,
+            ),
+            StatCard(
+              label: 'Monthly Revenue',
+              value: _monthlyRevenue(ref),
+              icon: Icons.payments_outlined,
+              color: AppColors.accent,
+            ),
+            StatCard(
+              label: 'Pending Approvals',
+              value: '$pendingApplications',
+              icon: Icons.fact_check_outlined,
+              color: AppColors.notice,
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        Text('Area Performance', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: topAreas.isEmpty
+                ? const Text('No live PG areas yet.')
+                : Column(
+                    children: [
+                      for (final area in topAreas.take(4)) ...[
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                area.key,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                            ),
+                            StatusChip(
+                              label:
+                                  '${area.value} PG${area.value == 1 ? '' : 's'}',
+                              color: AppColors.primary,
+                            ),
+                          ],
+                        ),
+                        if (area != topAreas.take(4).last)
+                          const Divider(height: 18),
+                      ],
+                    ],
+                  ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text('Recent Activity', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        if (applications.isEmpty && listings.isEmpty)
           const EmptyState(
-            icon: Icons.verified_outlined,
-            title: 'Queue is clear',
-            message: 'New PG submissions will appear here for review.',
+            icon: Icons.timeline,
+            title: 'No activity yet',
+            message: 'PG submissions and owner applications will appear here.',
           )
         else
-          for (final listing in pending) ...[
-            _ReviewCard(listing: listing),
-            const SizedBox(height: 12),
-          ],
+          Card(
+            child: Column(
+              children: [
+                for (final application in applications.take(3))
+                  ListTile(
+                    leading: const Icon(
+                      Icons.person_add_outlined,
+                      color: AppColors.primary,
+                    ),
+                    title: Text(application.businessName),
+                    subtitle: Text(_applicationStatus(application.status)),
+                    trailing: StatusChip(
+                      label: _applicationStatus(application.status),
+                      color:
+                          application.status == OwnerApplicationStatus.pending
+                          ? AppColors.notice
+                          : application.status ==
+                                OwnerApplicationStatus.approved
+                          ? AppColors.paid
+                          : AppColors.vacant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
       ],
     );
   }
 }
 
-class _ReviewCard extends ConsumerWidget {
-  const _ReviewCard({required this.listing});
+String _applicationStatus(OwnerApplicationStatus status) => switch (status) {
+  OwnerApplicationStatus.pending => 'Pending',
+  OwnerApplicationStatus.approved => 'Approved',
+  OwnerApplicationStatus.rejected => 'Rejected',
+};
 
-  final PgListing listing;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final pg = listing.pg;
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        pg.name,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Owner: ${pg.ownerName} · ${pg.area}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const StatusChip(label: 'Pending', color: AppColors.due),
-              ],
-            ),
-            const SizedBox(height: 12),
-            const _VideoPlaceholder(),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                StatusChip(
-                  label: listing.hasTnebBill
-                      ? 'TNEB bill submitted'
-                      : 'TNEB bill needed',
-                  color: listing.hasTnebBill
-                      ? AppColors.paid
-                      : AppColors.notice,
-                ),
-                StatusChip(
-                  label: listing.ownerIdVerified
-                      ? 'ID verified'
-                      : 'ID check pending',
-                  color: listing.ownerIdVerified
-                      ? AppColors.paid
-                      : AppColors.due,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              '${formatInr(pg.priceFrom)} / bed / month',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(color: AppColors.primary),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              '${pg.floors} floors · ${pg.totalBeds} beds · '
-              '${pg.bedsAvailable} available · '
-              '${pg.sharing.map((type) => type.cardLabel).join(' / ')}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _reject(context, ref),
-                    child: const Text('Reject'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () => _approve(context, ref),
-                    child: const Text('Approve'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _approve(BuildContext context, WidgetRef ref) async {
-    final approved = ref
-        .read(pgListingsProvider.notifier)
-        .approve(listing.pg.id);
-    if (approved && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${listing.pg.name} is now live.')),
-      );
-    }
-  }
-
-  Future<void> _reject(BuildContext context, WidgetRef ref) async {
-    final reason = await _askRejectionReason(context);
-    if (reason == null || !context.mounted) {
-      return;
-    }
-    final rejected = ref
-        .read(pgListingsProvider.notifier)
-        .reject(listing.pg.id, reason);
-    if (rejected && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${listing.pg.name} was rejected.')),
-      );
-    }
-  }
-}
-
-Future<String?> _askRejectionReason(BuildContext context) async {
-  var reason = '';
-  return showDialog<String>(
-    context: context,
-    builder: (context) {
-      return StatefulBuilder(
-        builder: (context, setState) {
-          return AlertDialog(
-            title: const Text('Reject this PG?'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Give the owner a reason so they can fix it.'),
-                const SizedBox(height: 12),
-                TextField(
-                  autofocus: true,
-                  maxLength: 200,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Reason',
-                    hintText: 'For example, upload a clear TNEB bill',
-                    alignLabelWithHint: true,
-                  ),
-                  onChanged: (value) => setState(() => reason = value),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: reason.trim().isEmpty
-                    ? null
-                    : () => Navigator.of(context).pop(reason.trim()),
-                child: const Text('Reject PG'),
-              ),
-            ],
-          );
-        },
-      );
-    },
-  );
-}
-
-class _VideoPlaceholder extends StatelessWidget {
-  const _VideoPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      height: 112,
-      decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: const Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.play_circle_outline, color: AppColors.primary, size: 34),
-          SizedBox(height: 4),
-          Text('Property video preview'),
-        ],
-      ),
-    );
-  }
+String _monthlyRevenue(WidgetRef ref) {
+  final ledger = ref.read(rentLedgerProvider);
+  final rows = ref.read(rentRowsProvider);
+  final paid = rows
+      .where(
+        (row) =>
+            ledger
+                .marks[RentLedger.keyFor(row.tenant.id, ledger.month)]
+                ?.status ==
+            RentCollectionStatus.paid,
+      )
+      .fold<int>(0, (sum, row) => sum + row.amount);
+  return formatInr(paid);
 }

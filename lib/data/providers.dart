@@ -213,10 +213,6 @@ class OwnerPgsNotifier extends PersistedListNotifier<Pg> {
       return false;
     }
 
-    if (ref.read(planProvider) == PgPlan.free &&
-        state.any((item) => item.ownerId == pg.ownerId)) {
-      return false;
-    }
     state = [...state, pg];
     persist();
     ref
@@ -777,31 +773,8 @@ class RoomsNotifier extends PersistedListNotifier<Room> {
   Map<String, Object?> encodeValue(Room value) => value.toJson();
 
   bool addRoom(Room room) {
-    final pg = ref
-        .read(ownerPgsProvider)
-        .where((item) => item.id == room.pgId)
-        .firstOrNull;
-    final pgRoomIds = state
-        .where((item) => item.pgId == room.pgId)
-        .map((item) => item.id)
-        .toSet();
-    final currentBedCount = ref
-        .read(ownerBedsProvider)
-        .where((bed) => pgRoomIds.contains(bed.roomId))
-        .length;
-    if (room.number.length != 3 ||
-        !RegExp(r'^\d{3}$').hasMatch(room.number) ||
-        !room.number.startsWith('${room.floor}') ||
-        room.floor < 1 ||
-        pg == null ||
-        room.floor > pg.floors ||
-        (ref.read(planProvider) == PgPlan.free &&
-            currentBedCount + _bedCount(room.sharing) > 30) ||
-        state.any(
-          (existing) =>
-              existing.id == room.id ||
-              (existing.pgId == room.pgId && existing.number == room.number),
-        )) {
+    final error = validateRoom(room);
+    if (error != null) {
       return false;
     }
 
@@ -809,6 +782,30 @@ class RoomsNotifier extends PersistedListNotifier<Room> {
     ref.read(ownerBedsProvider.notifier).addBeds(_bedsFor(room));
     persist();
     return true;
+  }
+
+  String? validateRoom(Room room) {
+    final pg = ref
+        .read(ownerPgsProvider)
+        .where((item) => item.id == room.pgId)
+        .firstOrNull;
+    if (room.number.length != 3 || !RegExp(r'^\d{3}$').hasMatch(room.number)) {
+      return 'Room number must contain exactly 3 digits.';
+    }
+    if (pg == null) {
+      return 'The selected PG could not be found.';
+    }
+    if (room.floor < 1 || room.floor > pg.floors) {
+      return 'Select an existing floor for this room.';
+    }
+    if (state.any(
+      (existing) =>
+          existing.id == room.id ||
+          (existing.pgId == room.pgId && existing.number == room.number),
+    )) {
+      return 'Room ${room.number} already exists.';
+    }
+    return null;
   }
 
   bool updateRoom(Room room) {
@@ -822,8 +819,7 @@ class RoomsNotifier extends PersistedListNotifier<Room> {
         current.pgId != room.pgId ||
         current.number != room.number ||
         room.floor < 1 ||
-        room.floor > pg.floors ||
-        !room.number.startsWith('${room.floor}')) {
+        room.floor > pg.floors) {
       return false;
     }
 
@@ -832,18 +828,6 @@ class RoomsNotifier extends PersistedListNotifier<Room> {
         .where((bed) => bed.roomId == room.id)
         .toList();
     final desiredCount = _bedCount(room.sharing);
-    final pgRoomIds = state
-        .where((item) => item.pgId == room.pgId)
-        .map((item) => item.id)
-        .toSet();
-    final pgBedCount = ref
-        .read(ownerBedsProvider)
-        .where((bed) => pgRoomIds.contains(bed.roomId))
-        .length;
-    if (ref.read(planProvider) == PgPlan.free &&
-        pgBedCount - currentBeds.length + desiredCount > 30) {
-      return false;
-    }
     if (currentBeds.length > desiredCount &&
         currentBeds
             .where((bed) => bed.code.codeUnitAt(0) >= 65 + desiredCount)

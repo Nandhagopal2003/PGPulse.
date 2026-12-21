@@ -98,7 +98,11 @@ class _TenantsPageState extends ConsumerState<TenantsPage> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final filter in _StayFilter.values)
+            for (final filter in const [
+              _StayFilter.all,
+              _StayFilter.active,
+              _StayFilter.notice,
+            ])
               ChoiceChip(
                 label: Text(filter.label),
                 selected: _filter == filter,
