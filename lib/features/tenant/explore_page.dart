@@ -11,14 +11,7 @@ import 'package:pgpulse/features/tenant/explore_query.dart';
 import 'package:pgpulse/features/tenant/pg_detail_page.dart';
 import 'package:pgpulse/features/tenant/tenant_tab.dart';
 
-const exploreAreas = [
-  'Ambattur',
-  'OMR',
-  'Thoraipakkam',
-  'Tambaram',
-  'Guindy',
-  'Korattur',
-];
+const exploreAreas = ['Ambattur', 'OMR', 'Thoraipakkam', 'Tambaram', 'Guindy'];
 
 class ExplorePage extends ConsumerStatefulWidget {
   const ExplorePage({super.key});

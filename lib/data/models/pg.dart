@@ -21,7 +21,6 @@ class Pg {
     required this.rating,
     required this.reviewCount,
     required this.amenities,
-    this.occupiedBeds,
   });
 
   final String id;
@@ -43,7 +42,6 @@ class Pg {
   final double rating;
   final int reviewCount;
   final List<String> amenities;
-  final int? occupiedBeds;
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -65,7 +63,6 @@ class Pg {
     'rating': rating,
     'reviewCount': reviewCount,
     'amenities': amenities,
-    'occupiedBeds': occupiedBeds,
   };
 
   factory Pg.fromJson(Object? value) {
@@ -92,7 +89,6 @@ class Pg {
       rating: (json['rating'] as num).toDouble(),
       reviewCount: json['reviewCount'] as int,
       amenities: (json['amenities'] as List).cast<String>(),
-      occupiedBeds: json['occupiedBeds'] as int?,
     );
   }
 
@@ -116,7 +112,6 @@ class Pg {
     double? rating,
     int? reviewCount,
     List<String>? amenities,
-    int? occupiedBeds,
   }) {
     return Pg(
       id: id ?? this.id,
@@ -138,7 +133,6 @@ class Pg {
       rating: rating ?? this.rating,
       reviewCount: reviewCount ?? this.reviewCount,
       amenities: amenities ?? this.amenities,
-      occupiedBeds: occupiedBeds ?? this.occupiedBeds,
     );
   }
 }

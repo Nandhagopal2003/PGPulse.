@@ -220,28 +220,6 @@ abstract final class MockData {
     amenities: ['Wi-Fi', 'RO water', 'AC', 'Meals', 'CCTV'],
   );
 
-  static const agsUrbanMensPg = Pg(
-    id: 'pg_pending_ags_urban_mens',
-    name: 'AGS Urban Mens PG',
-    area: 'Korattur',
-    address: 'Korattur, Chennai',
-    ownerName: 'Gopinath',
-    ownerId: 'pending_owner_gopinath',
-    floors: 0,
-    totalBeds: 100,
-    bedsAvailable: 0,
-    occupiedBeds: 50,
-    priceFrom: 0,
-    sharing: [],
-    ac: false,
-    food: false,
-    gender: PgGender.men,
-    distanceLabel: 'Korattur, Chennai',
-    rating: 0,
-    reviewCount: 0,
-    amenities: [],
-  );
-
   static const rooms = <Room>[
     Room(
       id: '101',

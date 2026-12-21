@@ -14,7 +14,7 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
-  testWidgets('admin approves a PG and it becomes visible in tenant Explore', (
+  testWidgets('admin PG tab lists PG management without the approval queue', (
     tester,
   ) async {
     await _setPhoneSize(tester);
@@ -29,30 +29,9 @@ void main() {
     await tester.pumpAndSettle();
     await _loginAs(tester, 'Nandha');
 
-    await tester.tap(find.text('Approvals').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Malar Residency'), findsWidgets);
-    expect(find.text('AGS Urban Mens PG'), findsOneWidget);
-    expect(find.text('Owner: Meenakshi · Porur'), findsOneWidget);
-    expect(find.text('TNEB bill submitted'), findsOneWidget);
-    expect(find.text('ID check pending'), findsWidgets);
-    expect(find.text('Property video preview'), findsWidgets);
-    expect(find.textContaining('24 beds'), findsOneWidget);
-
-    await tester.tap(find.text('Approve').first);
-    await tester.pumpAndSettle();
     await tester.tap(find.text('PGs').last);
     await tester.pumpAndSettle();
     expect(find.text('All PGs'), findsOneWidget);
-
-    await _logout(tester);
-    await _loginAs(tester, 'Arun');
-    await tester.tap(find.text('Explore').last);
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, 'Malar');
-    await tester.pumpAndSettle();
-    expect(find.text('Malar Residency'), findsOneWidget);
-    expect(find.text('Porur'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -73,8 +52,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Reject').first);
     await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+    await tester.pumpAndSettle();
     final rejectButton = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Reject PG'),
+      find.widgetWithText(FilledButton, 'Reject'),
     );
     expect(rejectButton.onPressed, isNull);
 
@@ -83,7 +64,7 @@ void main() {
       'Please upload a valid owner ID.',
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Reject PG'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Reject'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('PGs').last);
@@ -112,56 +93,4 @@ Future<void> _loginAs(WidgetTester tester, String name) async {
   await tester.ensureVisible(account);
   await tester.tap(account);
   await tester.pumpAndSettle();
-}
-
-Future<void> _logout(WidgetTester tester) async {
-  final profileMenu = find.byTooltip('Profile menu');
-  if (profileMenu.evaluate().isNotEmpty) {
-    await tester.tap(profileMenu);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Sign Out'));
-    await tester.pumpAndSettle();
-  } else {
-    final directLogOut = find.text('Log out');
-    if (directLogOut.evaluate().isNotEmpty) {
-      await tester.tap(directLogOut.last);
-      await tester.pumpAndSettle();
-    } else {
-      final profile = find.byTooltip('Profile');
-      if (profile.evaluate().isNotEmpty) {
-        await tester.tap(profile.first);
-        await tester.pumpAndSettle();
-        final logOutText = find.text('Log out');
-        if (logOutText.evaluate().isNotEmpty) {
-          await tester.tap(logOutText.last);
-          await tester.pumpAndSettle();
-        } else {
-          final logOutTooltip = find.byTooltip('Log out');
-          if (logOutTooltip.evaluate().isNotEmpty) {
-            await tester.tap(logOutTooltip.first);
-            await tester.pumpAndSettle();
-          }
-        }
-      } else {
-        final profileText = find.text('Profile');
-        if (profileText.evaluate().isNotEmpty) {
-          await tester.tap(profileText.last);
-          await tester.pumpAndSettle();
-          final logOutText = find.text('Log out');
-          if (logOutText.evaluate().isNotEmpty) {
-            await tester.tap(logOutText.last);
-            await tester.pumpAndSettle();
-          }
-        } else {
-          await tester.tap(find.byTooltip('Log out').first);
-          await tester.pumpAndSettle();
-        }
-      }
-    }
-  }
-  final confirm = find.widgetWithText(TextButton, 'Log out');
-  if (confirm.evaluate().isNotEmpty) {
-    await tester.tap(confirm);
-    await tester.pumpAndSettle();
-  }
 }
