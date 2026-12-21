@@ -641,6 +641,12 @@ class PgListingsNotifier extends PersistedListNotifier<PgListing> {
       hasTnebBill: true,
       ownerIdVerified: false,
     ),
+    PgListing(
+      pg: MockData.agsUrbanMensPg,
+      status: PgListingStatus.pending,
+      hasTnebBill: false,
+      ownerIdVerified: false,
+    ),
   ];
 
   @override
@@ -752,6 +758,7 @@ Pg _liveOwnedListing(
     bedsAvailable: ownedBeds
         .where((bed) => bed.status == BedStatus.vacant)
         .length,
+    occupiedBeds: listed.occupiedBeds,
   );
 }
 

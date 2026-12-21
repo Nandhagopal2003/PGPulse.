@@ -32,10 +32,11 @@ void main() {
     await tester.tap(find.text('Approvals').last);
     await tester.pumpAndSettle();
     expect(find.text('Malar Residency'), findsWidgets);
+    expect(find.text('AGS Urban Mens PG'), findsOneWidget);
     expect(find.text('Owner: Meenakshi · Porur'), findsOneWidget);
     expect(find.text('TNEB bill submitted'), findsOneWidget);
-    expect(find.text('ID check pending'), findsOneWidget);
-    expect(find.text('Property video preview'), findsOneWidget);
+    expect(find.text('ID check pending'), findsWidgets);
+    expect(find.text('Property video preview'), findsWidgets);
     expect(find.textContaining('24 beds'), findsOneWidget);
 
     await tester.tap(find.text('Approve').first);
@@ -84,7 +85,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Reject PG'));
     await tester.pumpAndSettle();
-    expect(find.text('Queue is clear'), findsOneWidget);
 
     await tester.tap(find.text('PGs').last);
     await tester.pumpAndSettle();

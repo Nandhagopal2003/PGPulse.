@@ -221,8 +221,9 @@ class _PgCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              '$occupancy% occupied · ${pg.totalBeds} beds · ${pg.bedsAvailable} available · '
-              '${formatInr(pg.priceFrom)} / month',
+              '${pg.occupiedBeds == null ? '$occupancy% occupied' : '${pg.occupiedBeds} occupied'}'
+              ' · ${pg.totalBeds} capacity'
+              '${pg.priceFrom > 0 ? ' · ${formatInr(pg.priceFrom)} / month' : ''}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if (listing.rejectionReason case final reason?) ...[

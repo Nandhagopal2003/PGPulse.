@@ -283,6 +283,12 @@ class _PgListingCard extends ConsumerWidget {
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 10),
+          Text(
+            '${listing.pg.totalBeds} bed capacity'
+            '${listing.pg.occupiedBeds == null ? '' : ' · ${listing.pg.occupiedBeds} occupied'}',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
           const StatusChip(
             label: 'Property video preview',
             color: AppColors.primary,
