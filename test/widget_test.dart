@@ -143,7 +143,7 @@ void main() {
     await tester.enterText(fields.at(3), 'demo-pass-123');
     await tester.tap(find.text('Sign up').last);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '123456');
+    await tester.enterText(find.byType(TextField).last, '123456');
     await tester.tap(find.text('Verify'));
     await tester.pumpAndSettle();
 
@@ -173,7 +173,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
     await tester.pumpAndSettle();
     expect(find.text('Hi, New Tenant'), findsOneWidget);
-    expect(prefs.getString(SessionKeys.phone), '9876543210');
+    expect(prefs.getString(SessionKeys.phone), '+919876543210');
     expect(
       prefs.getString(demoAccountsStorageKey),
       contains('new.tenant@example.com'),
@@ -366,7 +366,7 @@ void main() {
     await tester.enterText(fields.at(3), 'demo-pass-123');
     await tester.tap(find.text('Sign up').last);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '123456');
+    await tester.enterText(find.byType(TextField).last, '123456');
     await tester.tap(find.text('Verify'));
     await tester.pumpAndSettle();
 
@@ -374,9 +374,12 @@ void main() {
     expect(find.text('Select your Role'), findsNothing);
     expect(find.text('PG Owner'), findsNothing);
     expect(find.text("Let's set up your profile"), findsOneWidget);
-    expect(prefs.getString(SessionKeys.phone), '9876543211');
+    expect(prefs.getString(SessionKeys.phone), '+919876543211');
     expect(prefs.getString(SessionKeys.role), 'tenant');
-    expect(prefs.getString(demoAccountsStorageKey), contains('new.owner@example.com'));
+    expect(
+      prefs.getString(demoAccountsStorageKey),
+      contains('new.owner@example.com'),
+    );
   });
 
   test('public demo lookup excludes internal roles', () {

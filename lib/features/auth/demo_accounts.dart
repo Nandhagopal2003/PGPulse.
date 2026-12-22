@@ -161,18 +161,16 @@ class DemoAccountDraft {
     );
   }
 
-  DemoAccount toAccount(
-    UserRole role, {
-    String? wardenInvitationId,
-  }) => DemoAccount(
-    phone: phone,
-    name: name,
-    role: role,
-    email: email,
-    passwordSalt: passwordSalt,
-    passwordHash: passwordHash,
-    wardenInvitationId: wardenInvitationId,
-  );
+  DemoAccount toAccount(UserRole role, {String? wardenInvitationId}) =>
+      DemoAccount(
+        phone: phone,
+        name: name,
+        role: role,
+        email: email,
+        passwordSalt: passwordSalt,
+        passwordHash: passwordHash,
+        wardenInvitationId: wardenInvitationId,
+      );
 }
 
 const demoAccounts = <DemoAccount>[
@@ -236,7 +234,10 @@ DemoAccount? demoAccountFor(
   Iterable<DemoAccount> accounts = demoAccounts,
 }) {
   for (final account in accounts) {
-    if (account.phone != phone) continue;
+    if (account.phone != phone &&
+        !(account.phone.startsWith('+') && account.phone.endsWith(phone))) {
+      continue;
+    }
     if ((account.role == UserRole.admin || account.role == UserRole.warden) &&
         !includeInternal) {
       return null;

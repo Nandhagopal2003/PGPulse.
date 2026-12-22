@@ -2,11 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl_phone_field/countries.dart';
 import 'package:pgpulse/core/theme/app_colors.dart';
 import 'package:pgpulse/core/widgets/primary_button.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/auth/auth_flow.dart';
 import 'package:pgpulse/features/auth/demo_accounts.dart';
+import 'package:phone_numbers_parser/phone_numbers_parser.dart';
 import 'package:pgpulse/screens/profile/legal_document_screen.dart';
 
 class PhoneScreen extends ConsumerStatefulWidget {
@@ -25,6 +27,13 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
   bool _passwordVisible = false;
   bool _busy = false;
   String? _error;
+  late Country _selectedCountry;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedCountry = countries.firstWhere((country) => country.code == 'IN');
+  }
 
   @override
   void dispose() {
@@ -39,7 +48,6 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
     final phone = _phoneController.text.trim();
     final email = _emailController.text.trim().toLowerCase();
     final password = _passwordController.text;
-
     if (_login && (email.isNotEmpty || password.isNotEmpty)) {
       if (email.isEmpty || password.isEmpty) {
         setState(() => _error = 'Enter both your email and password.');
@@ -62,8 +70,36 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
       return;
     }
 
-    if (!RegExp(r'^[6-9]\d{9}$').hasMatch(phone)) {
-      setState(() => _error = 'Enter a valid 10-digit mobile number.');
+    if (!RegExp(r'^\d+$').hasMatch(phone)) {
+      setState(
+        () =>
+            _error = 'Enter a valid phone number for ${_selectedCountry.name}.',
+      );
+      return;
+    }
+
+    final e164 = '+${_selectedCountry.fullCountryCode}$phone';
+    final isoCode = IsoCode.values.where(
+      (code) => code.name == _selectedCountry.code,
+    );
+    if (isoCode.isEmpty) {
+      setState(() => _error = 'Select a valid country code.');
+      return;
+    }
+    try {
+      final parsed = PhoneNumber.parse(e164, destinationCountry: isoCode.first);
+      if (!parsed.isValid()) {
+        setState(
+          () => _error =
+              'Enter a valid phone number for ${_selectedCountry.name}.',
+        );
+        return;
+      }
+    } catch (_) {
+      setState(
+        () =>
+            _error = 'Enter a valid phone number for ${_selectedCountry.name}.',
+      );
       return;
     }
 
@@ -85,7 +121,7 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
           .read(demoAccountsProvider)
           .any(
             (account) =>
-                account.phone == phone || account.email?.toLowerCase() == email,
+                account.phone == e164 || account.email?.toLowerCase() == email,
           );
       if (exists) {
         setState(() => _error = 'An account already uses that phone or email.');
@@ -101,7 +137,7 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
         draft = await DemoAccountDraft.create(
           name: name,
           email: email,
-          phone: phone,
+          phone: e164,
           password: password,
         );
       } finally {
@@ -120,6 +156,55 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('$feature is unavailable in this offline demo.')),
     );
+  }
+
+  Future<void> _openCountryPicker() async {
+    final isWide = MediaQuery.sizeOf(context).width >= 600;
+    final Country? selected;
+    if (isWide) {
+      selected = await showDialog<Country>(
+        context: context,
+        builder: (dialogContext) => Dialog(
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 48,
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440, maxHeight: 620),
+            child: _CountryPickerContent(
+              selectedCountry: _selectedCountry,
+              onSelected: (country) => Navigator.of(dialogContext).pop(country),
+            ),
+          ),
+        ),
+      );
+    } else {
+      selected = await showModalBottomSheet<Country>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        ),
+        builder: (sheetContext) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.sizeOf(sheetContext).height * 0.72,
+            child: _CountryPickerContent(
+              selectedCountry: _selectedCountry,
+              onSelected: (country) => Navigator.of(sheetContext).pop(country),
+            ),
+          ),
+        ),
+      );
+    }
+    if (!mounted) return;
+    if (selected != null) {
+      final chosen = selected;
+      setState(() {
+        _selectedCountry = chosen;
+        _error = null;
+      });
+    }
   }
 
   @override
@@ -204,14 +289,6 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
               style: TextStyle(color: Color(0xFF9A9A9A), fontSize: 11),
             ),
             const SizedBox(height: 18),
-            Align(
-              alignment: Alignment.center,
-              child: TextButton(
-                onPressed: () =>
-                    Navigator.of(context).pushNamed(AuthRoutes.ownerEnquiry),
-                child: const Text('Are you a PG Owner?'),
-              ),
-            ),
             if (!_login) ...[
               _AuthField(hint: 'Full Name', controller: _nameController),
               const SizedBox(height: 10),
@@ -232,17 +309,9 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                  width: 82,
-                  child: Container(
-                    height: 48,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF5F5F5),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Text('+91', style: TextStyle(fontSize: 13)),
-                  ),
+                _CountryCodeBox(
+                  country: _selectedCountry,
+                  onTap: _openCountryPicker,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -251,7 +320,6 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
                     controller: _phoneController,
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    maxLength: 10,
                   ),
                 ),
               ],
@@ -303,7 +371,16 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
               backgroundColor: const Color(0xFF111111),
             ),
             if (!_login) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.center,
+                child: TextButton(
+                  onPressed: () =>
+                      Navigator.of(context).pushNamed(AuthRoutes.ownerEnquiry),
+                  child: const Text('Are you a PG Owner?'),
+                ),
+              ),
+              const SizedBox(height: 16),
               Wrap(
                 alignment: WrapAlignment.center,
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -355,6 +432,147 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
       MaterialPageRoute<void>(
         builder: (_) => LegalDocumentScreen(document: document),
       ),
+    );
+  }
+}
+
+class _CountryCodeBox extends StatelessWidget {
+  const _CountryCodeBox({required this.country, required this.onTap});
+
+  final Country country;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: const Color(0xFFF5F5F5),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(country.flag, style: const TextStyle(fontSize: 16)),
+            const SizedBox(width: 5),
+            Text(
+              '+${country.fullCountryCode}',
+              style: const TextStyle(fontSize: 13, color: Color(0xFF111111)),
+            ),
+            const SizedBox(width: 3),
+            const Icon(
+              Icons.keyboard_arrow_down,
+              size: 16,
+              color: Color(0xFF777777),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CountryPickerContent extends StatefulWidget {
+  const _CountryPickerContent({
+    required this.selectedCountry,
+    required this.onSelected,
+  });
+
+  final Country selectedCountry;
+  final ValueChanged<Country> onSelected;
+
+  @override
+  State<_CountryPickerContent> createState() => _CountryPickerContentState();
+}
+
+class _CountryPickerContentState extends State<_CountryPickerContent> {
+  final _searchController = TextEditingController();
+  late final List<Country> _orderedCountries;
+  List<Country> _filteredCountries = [];
+
+  @override
+  void initState() {
+    super.initState();
+    final india = countries.where((country) => country.code == 'IN').toList();
+    final others = countries.where((country) => country.code != 'IN').toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+    _orderedCountries = [...india, ...others];
+    _filteredCountries = _orderedCountries;
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _search(String query) {
+    final normalized = query.trim().toLowerCase().replaceAll('+', '');
+    setState(() {
+      _filteredCountries = normalized.isEmpty
+          ? _orderedCountries
+          : _orderedCountries.where((country) {
+              return country.name.toLowerCase().contains(normalized) ||
+                  country.fullCountryCode.contains(normalized);
+            }).toList();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: TextField(
+            controller: _searchController,
+            onChanged: _search,
+            decoration: InputDecoration(
+              hintText: 'Search country or dial code',
+              prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: const Color(0xFFF5F5F5),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide.none,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            itemCount: _filteredCountries.length,
+            separatorBuilder: (_, _) =>
+                const Divider(height: 1, indent: 16, endIndent: 16),
+            itemBuilder: (context, index) {
+              final country = _filteredCountries[index];
+              final selected = country.code == widget.selectedCountry.code;
+              return ListTile(
+                leading: Text(
+                  country.flag,
+                  style: const TextStyle(fontSize: 22),
+                ),
+                title: Text(country.name),
+                subtitle: Text('+${country.fullCountryCode}'),
+                trailing: selected
+                    ? const Icon(Icons.check, color: Color(0xFF111111))
+                    : null,
+                onTap: () => widget.onSelected(country),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }
@@ -413,7 +631,6 @@ class _AuthField extends StatelessWidget {
     required this.controller,
     this.keyboardType,
     this.inputFormatters,
-    this.maxLength,
     this.obscureText = false,
     this.suffix,
   });
@@ -422,7 +639,6 @@ class _AuthField extends StatelessWidget {
   final TextEditingController controller;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
-  final int? maxLength;
   final bool obscureText;
   final Widget? suffix;
 
@@ -432,7 +648,6 @@ class _AuthField extends StatelessWidget {
       controller: controller,
       keyboardType: keyboardType,
       inputFormatters: inputFormatters,
-      maxLength: maxLength,
       obscureText: obscureText,
       decoration: InputDecoration(
         counterText: '',
