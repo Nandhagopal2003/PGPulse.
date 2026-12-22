@@ -6,7 +6,6 @@ import 'package:pgpulse/core/utils/formatters.dart';
 import 'package:pgpulse/core/widgets/empty_state.dart';
 import 'package:pgpulse/core/widgets/status_chip.dart';
 import 'package:pgpulse/data/complaint_access.dart';
-import 'package:pgpulse/data/models/booking.dart';
 import 'package:pgpulse/data/models/complaint.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/providers.dart';
@@ -27,7 +26,6 @@ class SupportScreen extends ConsumerWidget {
       tenantId: user?.phone,
       pgId: stay?.pgId,
     )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    final warden = assignedWardenForPg(ref.watch(staffProvider), stay?.pgId);
     final ownerPhone = stay == null
         ? null
         : ref
@@ -35,8 +33,6 @@ class SupportScreen extends ConsumerWidget {
               .where((pg) => pg.id == stay.pgId)
               .firstOrNull
               ?.ownerPhone;
-    final wardenPhone = warden?.phone;
-
     return Scaffold(
       appBar: AppBar(title: const Text('Support')),
       body: ListView(
@@ -45,57 +41,12 @@ class SupportScreen extends ConsumerWidget {
           Text('Support', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 4),
           Text(
-            'Raise an issue, track its status, or contact the right person.',
+            'Contact your PG owner or PGPulse support, or review your complaint history.',
             style: Theme.of(
               context,
             ).textTheme.bodyMedium?.copyWith(color: AppColors.textMuted),
           ),
           const SizedBox(height: 16),
-          Text(
-            'Raise a Complaint',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: stay == null
-                      ? null
-                      : () => _raise(
-                          context,
-                          ref,
-                          stay,
-                          tenantId: user?.phone ?? stay.phone,
-                          assignedWardenId:
-                              warden?.id ?? Complaint.unassignedWardenId,
-                          maintenance: false,
-                        ),
-                  icon: const Icon(Icons.report_outlined),
-                  label: const Text('Raise complaint'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: stay == null
-                      ? null
-                      : () => _raise(
-                          context,
-                          ref,
-                          stay,
-                          tenantId: user?.phone ?? stay.phone,
-                          assignedWardenId:
-                              warden?.id ?? Complaint.unassignedWardenId,
-                          maintenance: true,
-                        ),
-                  icon: const Icon(Icons.build_outlined),
-                  label: const Text('Maintenance'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
           Text(
             'Contact PGPulse Support',
             style: Theme.of(context).textTheme.titleLarge,
@@ -133,29 +84,6 @@ class SupportScreen extends ConsumerWidget {
                     context,
                     Uri.parse(
                       'https://wa.me/91$ownerPhone?text=${Uri.encodeComponent('Hello, I need help with my PG stay.')}',
-                    ),
-                  ),
-          ),
-          const SizedBox(height: 12),
-          _ContactCard(
-            icon: Icons.security_outlined,
-            title: 'Warden',
-            subtitle: wardenPhone == null
-                ? 'Phone unavailable'
-                : '+91 ${formatPhone(wardenPhone)}',
-            enabled: wardenPhone != null,
-            onCall: wardenPhone == null
-                ? null
-                : () => _launch(
-                    context,
-                    Uri(scheme: 'tel', path: '+91$wardenPhone'),
-                  ),
-            onWhatsApp: wardenPhone == null
-                ? null
-                : () => _launch(
-                    context,
-                    Uri.parse(
-                      'https://wa.me/91$wardenPhone?text=${Uri.encodeComponent('Hello, I need help with my PG stay.')}',
                     ),
                   ),
           ),
@@ -211,39 +139,6 @@ class SupportScreen extends ConsumerWidget {
           ),
         ],
       ),
-    );
-  }
-
-  Future<void> _raise(
-    BuildContext context,
-    WidgetRef ref,
-    Booking stay, {
-    required String tenantId,
-    required String assignedWardenId,
-    required bool maintenance,
-  }) async {
-    final draft = await showDialog<_ComplaintDraft>(
-      context: context,
-      builder: (_) => _ComplaintForm(maintenance: maintenance),
-    );
-    if (draft == null || !context.mounted) return;
-    ref
-        .read(complaintsProvider.notifier)
-        .raise(
-          pgId: stay.pgId,
-          tenantId: tenantId,
-          tenantName: stay.guestName,
-          roomId: roomAndBed(stay).room,
-          roomNumber: stay.bedCode ?? 'Not assigned',
-          assignedWardenId: assignedWardenId,
-          category: maintenance
-              ? ComplaintCategory.maintenance
-              : ComplaintCategory.general,
-          title: maintenance ? 'Maintenance: ${draft.title}' : draft.title,
-          detail: draft.detail,
-        );
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Your request has been submitted.')),
     );
   }
 
@@ -391,83 +286,3 @@ String _statusLabel(ComplaintStatus status) => switch (status) {
   ComplaintStatus.inProgress => 'In progress',
   ComplaintStatus.resolved => 'Resolved',
 };
-
-class _ComplaintDraft {
-  const _ComplaintDraft({required this.title, required this.detail});
-
-  final String title;
-  final String detail;
-}
-
-class _ComplaintForm extends StatefulWidget {
-  const _ComplaintForm({required this.maintenance});
-
-  final bool maintenance;
-
-  @override
-  State<_ComplaintForm> createState() => _ComplaintFormState();
-}
-
-class _ComplaintFormState extends State<_ComplaintForm> {
-  final _form = GlobalKey<FormState>();
-  final _title = TextEditingController();
-  final _detail = TextEditingController();
-
-  @override
-  void dispose() {
-    _title.dispose();
-    _detail.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(
-        widget.maintenance ? 'Maintenance request' : 'Raise complaint',
-      ),
-      content: Form(
-        key: _form,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              controller: _title,
-              decoration: const InputDecoration(labelText: 'Issue'),
-              validator: (value) => value == null || value.trim().isEmpty
-                  ? 'Enter a short issue title.'
-                  : null,
-            ),
-            TextFormField(
-              controller: _detail,
-              decoration: const InputDecoration(labelText: 'Details'),
-              minLines: 2,
-              maxLines: 4,
-              validator: (value) => value == null || value.trim().isEmpty
-                  ? 'Describe the issue.'
-                  : null,
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () {
-            if (!_form.currentState!.validate()) return;
-            Navigator.of(context).pop(
-              _ComplaintDraft(
-                title: _title.text.trim(),
-                detail: _detail.text.trim(),
-              ),
-            );
-          },
-          child: const Text('Submit'),
-        ),
-      ],
-    );
-  }
-}

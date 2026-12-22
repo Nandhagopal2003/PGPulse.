@@ -19,6 +19,7 @@ import 'package:pgpulse/data/models/rent_row.dart';
 import 'package:pgpulse/data/models/room.dart';
 import 'package:pgpulse/data/models/staff_member.dart';
 import 'package:pgpulse/data/models/tenant.dart';
+import 'package:pgpulse/data/models/tenant_request.dart';
 import 'package:pgpulse/data/models/warden_assignment.dart';
 import 'package:pgpulse/data/models/warden_invitation.dart';
 
@@ -1223,6 +1224,57 @@ class BookingsNotifier extends PersistedListNotifier<Booking> {
     }
     state = [booking, ...state];
     persist();
+  }
+}
+
+final tenantRequestsProvider =
+    NotifierProvider<TenantRequestsNotifier, List<TenantRequest>>(
+      TenantRequestsNotifier.new,
+    );
+
+class TenantRequestsNotifier extends PersistedListNotifier<TenantRequest> {
+  @override
+  String get storageKey => LocalDataKeys.tenantRequests;
+
+  @override
+  List<TenantRequest> get defaultValues => const [];
+
+  @override
+  TenantRequest decodeValue(Object? value) => TenantRequest.fromJson(value);
+
+  @override
+  Map<String, Object?> encodeValue(TenantRequest value) => value.toJson();
+
+  bool submit(TenantRequest request) {
+    if (state.any((item) => item.id == request.id)) {
+      return false;
+    }
+    state = [request, ...state];
+    persist();
+    return true;
+  }
+
+  bool setStatus(
+    String id,
+    TenantRequestStatus status, {
+    String? ownerResponse,
+  }) {
+    if (!state.any((request) => request.id == id)) {
+      return false;
+    }
+    state = [
+      for (final request in state)
+        if (request.id == id)
+          request.copyWith(
+            status: status,
+            ownerResponse: ownerResponse,
+            clearOwnerResponse: ownerResponse == null,
+          )
+        else
+          request,
+    ];
+    persist();
+    return true;
   }
 }
 

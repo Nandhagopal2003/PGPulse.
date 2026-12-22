@@ -6,6 +6,7 @@ import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/pg.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
+import 'package:pgpulse/features/tenant/explore_query.dart';
 import 'package:pgpulse/features/tenant/pg_detail_page.dart';
 import 'package:pgpulse/features/tenant/tenant_tab.dart';
 import 'package:pgpulse/screens/explore/pg_card.dart';
@@ -19,7 +20,16 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider);
-    final listings = ref.watch(listingsProvider);
+    final allListings = ref.watch(listingsProvider);
+    final amenityFilters = ref.watch(exploreAmenityFiltersProvider);
+    final listings = allListings
+        .where(
+          ExploreQuery(
+            wifiAvailable: amenityFilters.wifiAvailable,
+            furnishing: amenityFilters.furnishing,
+          ).matches,
+        )
+        .toList();
     final saved = ref.watch(savedPgsProvider);
     final activeStay = findActiveStay(ref.watch(bookingsProvider), user?.phone);
 
@@ -87,7 +97,7 @@ class HomeScreen extends ConsumerWidget {
           const SizedBox(height: 16),
           ActiveStayCard(
             stay: activeStay,
-            area: _areaFor(listings, activeStay.pgId),
+            area: _areaFor(allListings, activeStay.pgId),
             onPayRent: () => _showRentTodo(context),
           ),
         ],

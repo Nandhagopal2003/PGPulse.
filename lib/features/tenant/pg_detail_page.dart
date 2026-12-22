@@ -364,11 +364,8 @@ List<AmenityItem> amenityItems(Pg pg) {
   }
 
   return [
-    AmenityItem(
-      Icons.wifi,
-      'Wi-Fi',
-      has((value) => value.contains('wi-fi') || value.contains('wifi')),
-    ),
+    AmenityItem(Icons.wifi, 'Wi-Fi', pgHasWifi(pg)),
+    AmenityItem(Icons.chair_outlined, 'Furnished', pgIsFurnished(pg)),
     AmenityItem(
       Icons.water_drop_outlined,
       'RO water',

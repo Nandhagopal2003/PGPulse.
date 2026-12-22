@@ -38,12 +38,19 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
         _query = _query.copyWith(area: next, clearArea: next == null);
       });
     });
+    final amenityFilters = ref.watch(exploreAmenityFiltersProvider);
+    final query = _query.copyWith(
+      wifiAvailable: amenityFilters.wifiAvailable,
+      clearWifiAvailable: amenityFilters.wifiAvailable == null,
+      furnishing: amenityFilters.furnishing,
+      clearFurnishing: amenityFilters.furnishing == null,
+    );
     final saved = ref.watch(savedPgsProvider);
     final bookings = ref.watch(bookingsProvider);
     final listings = [
       for (final pg in ref.watch(listingsProvider))
         pg.copyWith(bedsAvailable: listedBeds(pg, bookings)),
-    ].where(_query.matches).toList()..sort(_query.sort.compare);
+    ].where(query.matches).toList()..sort(query.sort.compare);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -78,7 +85,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
               onPressed: _openFilters,
               icon: Icon(
                 Icons.tune,
-                color: _query.hasSheetFilters ? AppColors.primary : null,
+                color: query.hasSheetFilters ? AppColors.primary : null,
               ),
             ),
           ],
@@ -151,10 +158,20 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) => _FilterSheet(initial: _query),
+      builder: (context) => _FilterSheet(
+        initial: _query.copyWith(
+          wifiAvailable: ref.read(exploreAmenityFiltersProvider).wifiAvailable,
+          clearWifiAvailable:
+              ref.read(exploreAmenityFiltersProvider).wifiAvailable == null,
+          furnishing: ref.read(exploreAmenityFiltersProvider).furnishing,
+          clearFurnishing:
+              ref.read(exploreAmenityFiltersProvider).furnishing == null,
+        ),
+      ),
     );
     if (next != null) {
       setState(() => _query = next);
+      ref.read(exploreAmenityFiltersProvider.notifier).setFilters(next);
     }
   }
 }
@@ -312,6 +329,42 @@ class _FilterSheetState extends State<_FilterSheet> {
                       _draft = _draft.copyWith(
                         gender: value,
                         clearGender: value == null,
+                      );
+                    });
+                  },
+                ),
+                const SizedBox(height: 16),
+                _ChoiceRow<bool>(
+                  title: 'Wi-Fi',
+                  value: _draft.wifiAvailable,
+                  options: const [
+                    (null, 'Any'),
+                    (true, 'Available'),
+                    (false, 'Not Available'),
+                  ],
+                  onChanged: (value) {
+                    setState(() {
+                      _draft = _draft.copyWith(
+                        wifiAvailable: value,
+                        clearWifiAvailable: value == null,
+                      );
+                    });
+                  },
+                ),
+                const SizedBox(height: 16),
+                _ChoiceRow<FurnishingPreference>(
+                  title: 'Furnishing',
+                  value: _draft.furnishing,
+                  options: const [
+                    (null, 'Any'),
+                    (FurnishingPreference.fullyFurnished, 'Fully Furnished'),
+                    (FurnishingPreference.semiFurnished, 'Semi-Furnished'),
+                  ],
+                  onChanged: (value) {
+                    setState(() {
+                      _draft = _draft.copyWith(
+                        furnishing: value,
+                        clearFurnishing: value == null,
                       );
                     });
                   },

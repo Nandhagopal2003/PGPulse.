@@ -5,9 +5,11 @@ import 'package:pgpulse/core/theme/app_theme.dart';
 import 'package:pgpulse/core/utils/formatters.dart';
 import 'package:pgpulse/core/widgets/stat_card.dart';
 import 'package:pgpulse/data/models/enums.dart';
+import 'package:pgpulse/data/models/tenant_request.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/owner/complaints_page.dart';
+import 'package:pgpulse/features/owner/tenant_requests_page.dart';
 
 class OwnerHomePage extends ConsumerStatefulWidget {
   const OwnerHomePage({super.key});
@@ -44,7 +46,7 @@ class _OwnerHomePageState extends ConsumerState<OwnerHomePage> {
         .where((item) => item.pgId == pg.id)
         .toList();
     final requests = ref
-        .watch(leaveRequestsProvider)
+        .watch(tenantRequestsProvider)
         .where((item) => item.pgId == pg.id)
         .toList();
 
@@ -181,7 +183,9 @@ class _ActivitiesContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rate = total == 0 ? 0.0 : occupied / total;
-    final noticeCount = tenants.where((tenant) => tenant.checkOut != null).length;
+    final noticeCount = tenants
+        .where((tenant) => tenant.checkOut != null)
+        .length;
     final checkOutDates = [
       for (final tenant in tenants)
         if (tenant.checkOut != null) tenant.checkOut as DateTime,
@@ -200,7 +204,12 @@ class _ActivitiesContent extends StatelessWidget {
                 children: [
                   Expanded(child: _Metric('Occupied Beds', '$occupied')),
                   Expanded(child: _Metric('Available Beds', '$vacant')),
-                  Expanded(child: _Metric('Occupancy Rate', '${(rate * 100).round()}%')),
+                  Expanded(
+                    child: _Metric(
+                      'Occupancy Rate',
+                      '${(rate * 100).round()}%',
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -227,7 +236,9 @@ class _ActivitiesContent extends StatelessWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Expanded(child: _Metric('Total Tenants', '${tenants.length}')),
+                  Expanded(
+                    child: _Metric('Total Tenants', '${tenants.length}'),
+                  ),
                   Expanded(
                     child: _Metric(
                       'Check-in Tenants',
@@ -235,7 +246,10 @@ class _ActivitiesContent extends StatelessWidget {
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.notice.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(999),
@@ -279,7 +293,7 @@ class _Metric extends StatelessWidget {
 
 class _RequestsContent extends StatelessWidget {
   const _RequestsContent({required this.requests, required this.complaints});
-  final List<dynamic> requests;
+  final List<TenantRequest> requests;
   final List<dynamic> complaints;
 
   @override
@@ -291,20 +305,42 @@ class _RequestsContent extends StatelessWidget {
         _StatusCard(
           title: 'Tenant Requests',
           counts: [
-            ('Pending', count(requests, LeaveRequestStatus.pending), AppColors.due),
-            ('In Progress', count(requests, LeaveRequestStatus.approved), const Color(0xFF2563EB)),
-            ('Resolved', count(requests, LeaveRequestStatus.completed), AppColors.paid),
+            (
+              'Pending',
+              count(requests, TenantRequestStatus.pending),
+              AppColors.due,
+            ),
+            (
+              'In Progress',
+              count(requests, TenantRequestStatus.inProgress),
+              const Color(0xFF2563EB),
+            ),
+            (
+              'Resolved',
+              count(requests, TenantRequestStatus.resolved),
+              AppColors.paid,
+            ),
           ],
           action: 'View All Requests ->',
-          onAction: null,
+          onAction: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const TenantRequestsPage()),
+          ),
         ),
         const SizedBox(height: 12),
         _StatusCard(
           title: 'Tenant Complaints',
           counts: [
             ('Pending', count(complaints, ComplaintStatus.open), AppColors.due),
-            ('In Progress', count(complaints, ComplaintStatus.inProgress), const Color(0xFF2563EB)),
-            ('Resolved', count(complaints, ComplaintStatus.resolved), AppColors.paid),
+            (
+              'In Progress',
+              count(complaints, ComplaintStatus.inProgress),
+              const Color(0xFF2563EB),
+            ),
+            (
+              'Resolved',
+              count(complaints, ComplaintStatus.resolved),
+              AppColors.paid,
+            ),
           ],
           action: 'View All Complaints ->',
           onAction: () => Navigator.of(context).push(
@@ -353,11 +389,14 @@ class _StatusCard extends StatelessWidget {
                       children: [
                         Text(
                           '${counts[i].$2}',
-                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            color: counts[i].$3,
-                          ),
+                          style: Theme.of(
+                            context,
+                          ).textTheme.titleLarge?.copyWith(color: counts[i].$3),
                         ),
-                        Text(counts[i].$1, style: Theme.of(context).textTheme.bodySmall),
+                        Text(
+                          counts[i].$1,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                       ],
                     ),
                   ),

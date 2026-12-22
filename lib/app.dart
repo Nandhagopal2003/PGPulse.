@@ -131,7 +131,7 @@ class _PgPulseAppState extends ConsumerState<PgPulseApp> {
             key: ValueKey('${user.phone}-${user.role.name}'),
             role: user.role,
           );
-    navigator.pushReplacement<void, void>(_fadeRoute(page));
+    navigator.pushAndRemoveUntil<void>(_fadeRoute(page), (_) => false);
   }
 
   PageRoute<void> _fadeRoute(Widget page) {

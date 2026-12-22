@@ -17,6 +17,7 @@ abstract final class LocalDataKeys {
   static const tenants = 'pgpulse.data.v1.tenants';
   static const listings = 'pgpulse.data.v1.listings';
   static const complaints = 'pgpulse.data.v1.complaints';
+  static const tenantRequests = 'pgpulse.data.v1.tenant_requests';
   static const plan = 'pgpulse.data.v1.plan';
   static const staff = 'pgpulse.data.v1.staff';
   static const bookings = 'pgpulse.data.v1.bookings';
@@ -39,6 +40,7 @@ abstract final class LocalDataKeys {
     tenants,
     listings,
     complaints,
+    tenantRequests,
     plan,
     staff,
     bookings,

@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/data/models/booking.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/pg.dart';
@@ -13,6 +14,8 @@ class ExploreQuery {
     this.food,
     this.gender,
     this.sort = ExploreSort.recommended,
+    this.wifiAvailable,
+    this.furnishing,
   });
 
   static const minLimit = 4000;
@@ -27,6 +30,8 @@ class ExploreQuery {
   final bool? food;
   final PgGender? gender;
   final ExploreSort sort;
+  final bool? wifiAvailable;
+  final FurnishingPreference? furnishing;
 
   bool get hasSheetFilters =>
       minBudget != minLimit ||
@@ -35,7 +40,9 @@ class ExploreQuery {
       ac != null ||
       food != null ||
       gender != null ||
-      sort != ExploreSort.recommended;
+      sort != ExploreSort.recommended ||
+      wifiAvailable != null ||
+      furnishing != null;
 
   ExploreQuery copyWith({
     String? query,
@@ -51,6 +58,10 @@ class ExploreQuery {
     PgGender? gender,
     bool clearGender = false,
     ExploreSort? sort,
+    bool? wifiAvailable,
+    bool clearWifiAvailable = false,
+    FurnishingPreference? furnishing,
+    bool clearFurnishing = false,
   }) {
     return ExploreQuery(
       query: query ?? this.query,
@@ -62,6 +73,10 @@ class ExploreQuery {
       food: clearFood ? null : (food ?? this.food),
       gender: clearGender ? null : (gender ?? this.gender),
       sort: sort ?? this.sort,
+      wifiAvailable: clearWifiAvailable
+          ? null
+          : (wifiAvailable ?? this.wifiAvailable),
+      furnishing: clearFurnishing ? null : (furnishing ?? this.furnishing),
     );
   }
 
@@ -96,8 +111,70 @@ class ExploreQuery {
     if (gender != null && pg.gender != gender) {
       return false;
     }
+    if (wifiAvailable != null && pgHasWifi(pg) != wifiAvailable) {
+      return false;
+    }
+    final selectedFurnishing = furnishing;
+    if (selectedFurnishing != null &&
+        !pgHasFurnishing(pg, selectedFurnishing)) {
+      return false;
+    }
     return true;
   }
+}
+
+bool pgHasWifi(Pg pg) => pg.amenities.any((item) {
+  final normalized = item.toLowerCase();
+  return normalized.contains('wi-fi') || normalized.contains('wifi');
+});
+
+bool pgIsFurnished(Pg pg) => pg.amenities.any((item) {
+  final normalized = item.toLowerCase();
+  return normalized.contains('furnished') || normalized.contains('furniture');
+});
+
+enum FurnishingPreference { fullyFurnished, semiFurnished }
+
+extension FurnishingPreferenceX on FurnishingPreference {
+  String get label => switch (this) {
+    FurnishingPreference.fullyFurnished => 'Fully Furnished',
+    FurnishingPreference.semiFurnished => 'Semi-Furnished',
+  };
+}
+
+bool pgHasFurnishing(Pg pg, FurnishingPreference furnishing) =>
+    pg.amenities.any((item) {
+      final normalized = item.toLowerCase().replaceAll('-', ' ');
+      return switch (furnishing) {
+        FurnishingPreference.fullyFurnished => normalized.contains(
+          'fully furnished',
+        ),
+        FurnishingPreference.semiFurnished => normalized.contains(
+          'semi furnished',
+        ),
+      };
+    });
+
+class ExploreAmenityFilters {
+  const ExploreAmenityFilters({this.wifiAvailable, this.furnishing});
+
+  final bool? wifiAvailable;
+  final FurnishingPreference? furnishing;
+}
+
+final exploreAmenityFiltersProvider =
+    NotifierProvider<ExploreAmenityFiltersNotifier, ExploreAmenityFilters>(
+      ExploreAmenityFiltersNotifier.new,
+    );
+
+class ExploreAmenityFiltersNotifier extends Notifier<ExploreAmenityFilters> {
+  @override
+  ExploreAmenityFilters build() => const ExploreAmenityFilters();
+
+  void setFilters(ExploreQuery query) => state = ExploreAmenityFilters(
+    wifiAvailable: query.wifiAvailable,
+    furnishing: query.furnishing,
+  );
 }
 
 enum ExploreSort { recommended, rentLow, rentHigh, name }

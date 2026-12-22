@@ -10,6 +10,7 @@ import 'package:pgpulse/data/models/complaint.dart';
 import 'package:pgpulse/data/models/enums.dart';
 import 'package:pgpulse/data/models/leave_request.dart';
 import 'package:pgpulse/data/models/pg.dart';
+import 'package:pgpulse/data/models/tenant_request.dart';
 import 'package:pgpulse/data/providers.dart';
 import 'package:pgpulse/features/auth/auth_provider.dart';
 import 'package:pgpulse/features/tenant/tenant_tab.dart';
@@ -46,7 +47,6 @@ class MyStayScreen extends ConsumerWidget {
     final listings = ref.watch(listingsProvider);
     final area = _areaFor(listings, stay.pgId);
     final roomBed = roomAndBed(stay);
-    final pg = listings.where((item) => item.id == stay.pgId).firstOrNull;
     final leaveRequest = ref
         .watch(leaveRequestsProvider)
         .where((item) => item.bookingId == stay.id)
@@ -101,14 +101,14 @@ class MyStayScreen extends ConsumerWidget {
           childAspectRatio: 1.45,
           children: [
             _QuickAction(
-              icon: Icons.flag_outlined,
-              label: 'Raise complaint',
-              onTap: () => _raiseComplaint(context, ref, stay),
+              icon: Icons.forum_outlined,
+              label: 'Requests & Complaints',
+              onTap: () => _openRequestOptions(context, ref, stay),
             ),
             _QuickAction(
-              icon: Icons.phone_outlined,
-              label: 'Contact owner',
-              onTap: () => _contactOwner(context, pg?.ownerPhone),
+              icon: Icons.security_outlined,
+              label: 'Contact Warden',
+              onTap: () => _contactWarden(context, ref, stay.pgId),
             ),
             _QuickAction(
               icon: Icons.lock_outline,
@@ -161,51 +161,79 @@ class MyStayScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _contactOwner(BuildContext context, String? ownerPhone) async {
-    if (ownerPhone == null || ownerPhone.isEmpty) {
+  Future<void> _contactWarden(
+    BuildContext context,
+    WidgetRef ref,
+    String pgId,
+  ) async {
+    final warden = assignedWardenForPg(ref.read(staffProvider), pgId);
+    if (warden == null || warden.phone.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('The owner phone is not available.')),
+        const SnackBar(
+          content: Text('No active Warden is assigned to this PG.'),
+        ),
       );
       return;
     }
+    final digits = warden.phone.replaceAll(RegExp(r'\D'), '');
+    final localPhone = digits.startsWith('91') ? digits.substring(2) : digits;
+    final internationalPhone = '91$localPhone';
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.call_outlined),
-              title: const Text('Call owner'),
-              onTap: () {
-                Navigator.of(context).pop();
-                _launchOwner(
-                  context,
-                  Uri(scheme: 'tel', path: '+91$ownerPhone'),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.chat_outlined),
-              title: const Text('WhatsApp owner'),
-              onTap: () {
-                Navigator.of(context).pop();
-                _launchOwner(
-                  context,
-                  Uri.parse(
-                    'https://wa.me/91$ownerPhone?text=${Uri.encodeComponent('Hello, I am a tenant at your PG.')}',
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.security_outlined),
+                title: Text(warden.name),
+                subtitle: Text('+91 ${formatPhone(localPhone)}'),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.of(sheetContext).pop();
+                        _launchContact(
+                          context,
+                          Uri(scheme: 'tel', path: '+$internationalPhone'),
+                        );
+                      },
+                      icon: const Icon(Icons.call_outlined),
+                      label: const Text('Call'),
+                    ),
                   ),
-                );
-              },
-            ),
-          ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        Navigator.of(sheetContext).pop();
+                        _launchContact(
+                          context,
+                          Uri.parse(
+                            'https://wa.me/$internationalPhone?text=${Uri.encodeComponent('Hello, I am a tenant at your PG.')}',
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.chat_outlined),
+                      label: const Text('WhatsApp'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Future<void> _launchOwner(BuildContext context, Uri uri) async {
+  Future<void> _launchContact(BuildContext context, Uri uri) async {
     try {
       final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!opened && context.mounted) {
@@ -220,6 +248,80 @@ class MyStayScreen extends ConsumerWidget {
         );
       }
     }
+  }
+
+  Future<void> _openRequestOptions(
+    BuildContext context,
+    WidgetRef ref,
+    Booking stay,
+  ) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.add_comment_outlined),
+              title: const Text('Raise a Request'),
+              onTap: () => Navigator.of(sheetContext).pop('request'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.report_outlined),
+              title: const Text('Raise a Complaint'),
+              onTap: () => Navigator.of(sheetContext).pop('complaint'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    if (action == 'request') {
+      await _raiseTenantRequest(context, ref, stay);
+    } else if (action == 'complaint') {
+      await _raiseComplaint(context, ref, stay);
+    }
+  }
+
+  Future<void> _raiseTenantRequest(
+    BuildContext context,
+    WidgetRef ref,
+    Booking stay,
+  ) async {
+    final draft = await showDialog<_TenantRequestDraft>(
+      context: context,
+      builder: (_) => const _TenantRequestForm(),
+    );
+    if (draft == null || !context.mounted) return;
+    final user = ref.read(authProvider);
+    final roomBed = roomAndBed(stay);
+    final submitted = ref
+        .read(tenantRequestsProvider.notifier)
+        .submit(
+          TenantRequest(
+            id: 'tenant_request_${DateTime.now().microsecondsSinceEpoch}',
+            pgId: stay.pgId,
+            bookingId: stay.id,
+            tenantId: user?.phone ?? stay.phone,
+            tenantName: stay.guestName,
+            tenantPhone: stay.phone,
+            roomNumber: '${roomBed.room} · Bed ${roomBed.bed}',
+            title: draft.title,
+            detail: draft.detail,
+            status: TenantRequestStatus.pending,
+            createdAt: DateTime.now(),
+          ),
+        );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          submitted
+              ? 'Request submitted.'
+              : 'Unable to submit this request. Please try again.',
+        ),
+      ),
+    );
   }
 
   Future<void> _openLeaveRequest(
@@ -651,6 +753,82 @@ class _ComplaintFormState extends State<_ComplaintForm> {
             if (!_form.currentState!.validate()) return;
             Navigator.of(context).pop(
               _ComplaintDraft(
+                title: _title.text.trim(),
+                detail: _detail.text.trim(),
+              ),
+            );
+          },
+          child: const Text('Submit'),
+        ),
+      ],
+    );
+  }
+}
+
+class _TenantRequestDraft {
+  const _TenantRequestDraft({required this.title, required this.detail});
+
+  final String title;
+  final String detail;
+}
+
+class _TenantRequestForm extends StatefulWidget {
+  const _TenantRequestForm();
+
+  @override
+  State<_TenantRequestForm> createState() => _TenantRequestFormState();
+}
+
+class _TenantRequestFormState extends State<_TenantRequestForm> {
+  final _form = GlobalKey<FormState>();
+  final _title = TextEditingController();
+  final _detail = TextEditingController();
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _detail.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Raise a Request'),
+      content: Form(
+        key: _form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: _title,
+              decoration: const InputDecoration(labelText: 'Request'),
+              validator: (value) => value == null || value.trim().isEmpty
+                  ? 'Enter a short request title.'
+                  : null,
+            ),
+            TextFormField(
+              controller: _detail,
+              decoration: const InputDecoration(labelText: 'Details'),
+              minLines: 2,
+              maxLines: 4,
+              validator: (value) => value == null || value.trim().isEmpty
+                  ? 'Describe what you need.'
+                  : null,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (!_form.currentState!.validate()) return;
+            Navigator.of(context).pop(
+              _TenantRequestDraft(
                 title: _title.text.trim(),
                 detail: _detail.text.trim(),
               ),
