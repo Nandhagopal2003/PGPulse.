@@ -391,6 +391,62 @@ void main() {
     );
   });
 
+  testWidgets('phone-only login can sign in to the seeded Warden account', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({AppOnboardingKeys.complete: true});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        child: const PgPulseApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Log in').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(1), '9000000003');
+    await tester.tap(find.text('Log in').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Verification Code'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).last, '123456');
+    await tester.tap(find.text('Verify'));
+    await tester.pumpAndSettle();
+
+    expect(prefs.getString(SessionKeys.phone), '9000000003');
+    expect(prefs.getString(SessionKeys.role), UserRole.warden.name);
+  });
+
+  testWidgets('phone-only login can sign in to the seeded Admin account', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({AppOnboardingKeys.complete: true});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        child: const PgPulseApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Log in').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(1), '9000000004');
+    await tester.tap(find.text('Log in').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Verification Code'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).last, '123456');
+    await tester.tap(find.text('Verify'));
+    await tester.pumpAndSettle();
+
+    expect(prefs.getString(SessionKeys.phone), '9000000004');
+    expect(prefs.getString(SessionKeys.role), UserRole.admin.name);
+  });
+
   testWidgets('demo login opens the owner shell and logout returns', (
     tester,
   ) async {

@@ -49,8 +49,12 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
     final email = _emailController.text.trim().toLowerCase();
     final password = _passwordController.text;
     if (_login && (email.isNotEmpty || password.isNotEmpty)) {
-      if (email.isEmpty || password.isEmpty) {
-        setState(() => _error = 'Enter both your email and password.');
+      if (email.isEmpty) {
+        setState(() => _error = 'Enter your email address.');
+        return;
+      }
+      if (password.isEmpty) {
+        setState(() => _error = 'Enter your password.');
         return;
       }
       setState(() {

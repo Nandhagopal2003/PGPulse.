@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pgpulse/core/constants/app_constants.dart';
@@ -45,9 +44,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     if (widget.signup != null) {
       setState(() => _busy = true);
       try {
-        await ref
-            .read(authProvider.notifier)
-            .registerTenant(widget.signup!);
+        await ref.read(authProvider.notifier).registerTenant(widget.signup!);
       } on StateError catch (error) {
         if (mounted) setState(() => _error = error.message);
       } finally {
@@ -58,7 +55,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
     final demo = demoAccountFor(
       widget.phone,
-      includeInternal: kDebugMode,
+      includeInternal: true,
       accounts: ref.read(demoAccountsProvider),
     );
     if (demo != null) {
